@@ -49,3 +49,7 @@ data/
 | `design-system/` | Tokens, components, living style guide, and [`DESIGN_SYSTEM.md`](design-system/DESIGN_SYSTEM.md) |
 | `server.js` | Zero-dependency local server and JSON storage API |
 | `archive/` | The hackathon prototypes (v1 → v5.1), unchanged, for reference |
+
+## Hosted copy (Vercel)
+
+The repo also deploys to Vercel as a static site. `.vercelignore` keeps `server.js` out of that deploy, because Vercel would run it as a serverless function, which can't write to `data/` and crashes. The hosted copy saves projects in your browser's storage rather than on disk, so use the local app for your real work.
