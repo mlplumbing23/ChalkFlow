@@ -1,0 +1,10 @@
+{
+  "name": "ChalkFlow",
+  "short_name": "ChalkFlow",
+  "start_url": "/app/",
+  "scope": "/app/",
+  "display": "standalone",
+  "background_color": "#121417",
+  "theme_color": "#181b20",
+  "icons": [{ "src": "icon.svg", "sizes": "any", "type": "image/svg+xml", "purpose": "any" }]
+}
