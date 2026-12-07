@@ -1,0 +1,6 @@
+# server.js is the local desktop server (writes projects to data/). Vercel would run it as a
+# serverless function, where the file system is read-only, and every page would fail with
+# 500 FUNCTION_INVOCATION_FAILED. Deploy the app as static files instead.
+server.js
+data/
+Launch ChalkFlow.cmd
