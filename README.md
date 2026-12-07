@@ -2,9 +2,21 @@
 
 A chalkboard + notebook workspace for planning, workflow diagrams and meetings, running as a local app on your computer. Projects open in tabs, save automatically to disk, and keep a history of checkpoints you can restore.
 
-## Launch
+## Install on Windows
 
-You need [Node.js](https://nodejs.org) 18 or newer. There is nothing to install.
+You need [Node.js](https://nodejs.org) 18 or newer. Keep this folder outside Google Drive / OneDrive (for example `C:\Users\<you>\ChalkFlow`), then run once:
+
+```powershell
+powershell -ExecutionPolicy Bypass -File tools\install-windows.ps1
+```
+
+This adds a **ChalkFlow** shortcut to the Desktop and Start menu, and a **ChalkFlow Server** entry to your Startup folder, so the server runs quietly (no window) every time you sign in. No admin rights needed. Server output goes to `data\server.log`.
+
+Then open ChalkFlow and click **App available → Install** in the Edge address bar (Chrome: the install icon, or ⋮ → Cast, save and share → Install page as app). That gives ChalkFlow its own taskbar icon and an entry in Windows Settings → Apps.
+
+To remove the shortcuts and startup entry: `powershell -ExecutionPolicy Bypass -File tools\install-windows.ps1 -Uninstall` (your projects in `data\` are kept).
+
+## Launch without installing
 
 - **Windows:** double-click **`Launch ChalkFlow.cmd`**. The app opens in its own window. Close the black server window to stop ChalkFlow.
 - **Any OS:** run `npm start` (or `node server.js --open`) in this folder.
