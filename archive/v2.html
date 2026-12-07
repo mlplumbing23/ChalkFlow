@@ -1,0 +1,2909 @@
+<!DOCTYPE html>
+<html lang="en"><head>
+  <meta charset="UTF-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1.0">
+  <title>ChalkFlow v2 — Collaborative Lecture Chalkboard &amp; Personal Notebook</title>
+  <script src="https://cdn.tailwindcss.com"></script>
+  <link rel="preconnect" href="https://fonts.googleapis.com">
+  <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin="">
+  <link href="https://fonts.googleapis.com/css2?family=Caveat:wght@500;600;700&amp;family=Inter:wght@400;500;600;700&amp;family=JetBrains+Mono:wght@400;500&amp;family=Patrick+Hand&amp;display=swap" rel="stylesheet">
+  <script>
+    tailwind.config = {
+      theme: {
+        extend: {
+          fontFamily: {
+            sans: ['Inter', 'sans-serif'],
+            chalk: ['Patrick Hand', 'cursive'],
+            script: ['Caveat', 'cursive'],
+            mono: ['JetBrains Mono', 'monospace'],
+          }
+        }
+      }
+    }
+  </script>
+  <style>
+    * {
+      box-sizing: border-box;
+      user-select: none;
+    }
+
+    body, html {
+      margin: 0;
+      padding: 0;
+      width: 100%;
+      height: 100%;
+      overflow: hidden;
+      background-color: #141618;
+      font-family: 'Inter', sans-serif;
+    }
+
+    /* Realistic Oak Wood Frame */
+    .wood-frame {
+      background:
+        repeating-linear-gradient(
+          90deg,
+          rgba(255, 255, 255, 0.03) 0px,
+          rgba(255, 255, 255, 0.03) 2px,
+          transparent 2px,
+          transparent 11px
+        ),
+        linear-gradient(180deg, #6e472b 0%, #52331d 50%, #3d2412 100%);
+      box-shadow:
+        inset 0 2px 3px rgba(255, 220, 180, 0.28),
+        inset 0 -3px 6px rgba(0, 0, 0, 0.65),
+        0 18px 40px rgba(0, 0, 0, 0.65);
+      border: 1px solid #2b180b;
+    }
+
+    .wood-bevel-inner {
+      box-shadow:
+        inset 0 8px 22px rgba(0, 0, 0, 0.8),
+        inset 0 0 0 2px #26160a,
+        0 1px 0 rgba(255, 255, 255, 0.15);
+    }
+
+    /* Realistic Chalkboard Slate Surface */
+    .surface-chalkboard {
+      background-color: #1b2a24;
+      background-image:
+        radial-gradient(ellipse at 35% 25%, rgba(255, 255, 255, 0.06) 0%, transparent 55%),
+        radial-gradient(ellipse at 75% 80%, rgba(255, 255, 255, 0.04) 0%, transparent 50%),
+        radial-gradient(rgba(255, 255, 255, 0.035) 1px, transparent 0);
+      background-size: 100% 100%, 100% 100%, 24px 24px;
+    }
+
+    /* Realistic Warm Cream Ruled Notebook Surface */
+    .surface-notebook {
+      background-color: #faf6ed;
+      background-image:
+        linear-gradient(90deg, transparent 78px, rgba(225, 95, 95, 0.45) 78px, rgba(225, 95, 95, 0.45) 80px, transparent 80px),
+        repeating-linear-gradient(
+          180deg,
+          transparent 0px,
+          transparent 31px,
+          rgba(116, 152, 198, 0.34) 31px,
+          rgba(116, 152, 198, 0.34) 32px
+        );
+      box-shadow: inset 18px 0 28px -12px rgba(60, 45, 25, 0.16);
+    }
+
+    .chalk-text {
+      font-family: 'Patrick Hand', cursive;
+      text-shadow: 0 0 1px rgba(255, 255, 255, 0.45), 1px 1px 2px rgba(0, 0, 0, 0.5);
+      letter-spacing: 0.02em;
+    }
+
+    .notebook-text {
+      font-family: 'Caveat', cursive;
+      letter-spacing: 0.01em;
+    }
+
+    /* Chalk Stick & Highlighter Swatches */
+    .chalk-stick {
+      position: relative;
+      transition: transform 0.16s cubic-bezier(0.22, 1, 0.36, 1), box-shadow 0.16s ease;
+      box-shadow:
+        inset 0 2px 3px rgba(255, 255, 255, 0.6),
+        inset 0 -3px 4px rgba(0, 0, 0, 0.3),
+        0 2px 5px rgba(0, 0, 0, 0.45);
+    }
+    .chalk-stick:hover {
+      transform: translateY(-3px) scale(1.06);
+    }
+    .chalk-stick.active {
+      transform: translateY(-5px) scale(1.12);
+      box-shadow:
+        0 0 0 2px #fff,
+        0 6px 14px rgba(0, 0, 0, 0.6);
+    }
+
+    .thin-scroll::-webkit-scrollbar {
+      width: 5px;
+      height: 5px;
+    }
+    .thin-scroll::-webkit-scrollbar-track {
+      background: transparent;
+    }
+    .thin-scroll::-webkit-scrollbar-thumb {
+      background: rgba(156, 163, 175, 0.3);
+      border-radius: 999px;
+    }
+
+    @keyframes snapPulse {
+      0%, 100% { box-shadow: 0 0 0 0 rgba(250, 204, 21, 0.7); }
+      50% { box-shadow: 0 0 0 10px rgba(250, 204, 21, 0); }
+    }
+    .snap-target-highlight {
+      animation: snapPulse 1.1s infinite;
+      border-color: #facc15 !important;
+      transform: scale(1.03);
+    }
+
+    /* Wooden Chalk Tray */
+    .chalk-tray {
+      background: linear-gradient(180deg, #5c3a21 0%, #3e2513 85%, #2b180b 100%);
+      box-shadow:
+        0 12px 30px rgba(0, 0, 0, 0.65),
+        inset 0 1px 1px rgba(255, 224, 190, 0.35);
+      border: 1px solid #261509;
+    }
+
+    /* Paper Desk Tray for Notebook Mode */
+    .desk-tray {
+      background: rgba(255, 252, 245, 0.96);
+      backdrop-filter: blur(12px);
+      box-shadow:
+        0 12px 32px rgba(45, 35, 20, 0.2),
+        0 1px 0 rgba(255, 255, 255, 0.9);
+      border: 1px solid rgba(210, 198, 178, 0.9);
+    }
+
+    .editable-area {
+      user-select: text !important;
+      outline: none;
+    }
+
+    /* 8-Point Resize Handles */
+    .resize-handle {
+      position: absolute;
+      width: 11px;
+      height: 11px;
+      background: #fbbf24;
+      border: 2px solid #18181b;
+      border-radius: 3px;
+      z-index: 40;
+      box-shadow: 0 2px 5px rgba(0,0,0,0.45);
+      transition: transform 0.1s ease;
+    }
+    .resize-handle:hover {
+      transform: scale(1.25);
+      background: #fef08a;
+    }
+    .rh-nw { top: -6px; left: -6px; cursor: nwse-resize; }
+    .rh-n  { top: -6px; left: calc(50% - 5.5px); cursor: ns-resize; }
+    .rh-ne { top: -6px; right: -6px; cursor: nesw-resize; }
+    .rh-e  { top: calc(50% - 5.5px); right: -6px; cursor: ew-resize; }
+    .rh-se { bottom: -6px; right: -6px; cursor: nwse-resize; }
+    .rh-s  { bottom: -6px; left: calc(50% - 5.5px); cursor: ns-resize; }
+    .rh-sw { bottom: -6px; left: -6px; cursor: nesw-resize; }
+    .rh-w  { top: calc(50% - 5.5px); left: -6px; cursor: ew-resize; }
+  </style>
+<style>*, ::before, ::after{--tw-border-spacing-x:0;--tw-border-spacing-y:0;--tw-translate-x:0;--tw-translate-y:0;--tw-rotate:0;--tw-skew-x:0;--tw-skew-y:0;--tw-scale-x:1;--tw-scale-y:1;--tw-pan-x: ;--tw-pan-y: ;--tw-pinch-zoom: ;--tw-scroll-snap-strictness:proximity;--tw-gradient-from-position: ;--tw-gradient-via-position: ;--tw-gradient-to-position: ;--tw-ordinal: ;--tw-slashed-zero: ;--tw-numeric-figure: ;--tw-numeric-spacing: ;--tw-numeric-fraction: ;--tw-ring-inset: ;--tw-ring-offset-width:0px;--tw-ring-offset-color:#fff;--tw-ring-color:rgb(59 130 246 / 0.5);--tw-ring-offset-shadow:0 0 #0000;--tw-ring-shadow:0 0 #0000;--tw-shadow:0 0 #0000;--tw-shadow-colored:0 0 #0000;--tw-blur: ;--tw-brightness: ;--tw-contrast: ;--tw-grayscale: ;--tw-hue-rotate: ;--tw-invert: ;--tw-saturate: ;--tw-sepia: ;--tw-drop-shadow: ;--tw-backdrop-blur: ;--tw-backdrop-brightness: ;--tw-backdrop-contrast: ;--tw-backdrop-grayscale: ;--tw-backdrop-hue-rotate: ;--tw-backdrop-invert: ;--tw-backdrop-opacity: ;--tw-backdrop-saturate: ;--tw-backdrop-sepia: ;--tw-contain-size: ;--tw-contain-layout: ;--tw-contain-paint: ;--tw-contain-style: }::backdrop{--tw-border-spacing-x:0;--tw-border-spacing-y:0;--tw-translate-x:0;--tw-translate-y:0;--tw-rotate:0;--tw-skew-x:0;--tw-skew-y:0;--tw-scale-x:1;--tw-scale-y:1;--tw-pan-x: ;--tw-pan-y: ;--tw-pinch-zoom: ;--tw-scroll-snap-strictness:proximity;--tw-gradient-from-position: ;--tw-gradient-via-position: ;--tw-gradient-to-position: ;--tw-ordinal: ;--tw-slashed-zero: ;--tw-numeric-figure: ;--tw-numeric-spacing: ;--tw-numeric-fraction: ;--tw-ring-inset: ;--tw-ring-offset-width:0px;--tw-ring-offset-color:#fff;--tw-ring-color:rgb(59 130 246 / 0.5);--tw-ring-offset-shadow:0 0 #0000;--tw-ring-shadow:0 0 #0000;--tw-shadow:0 0 #0000;--tw-shadow-colored:0 0 #0000;--tw-blur: ;--tw-brightness: ;--tw-contrast: ;--tw-grayscale: ;--tw-hue-rotate: ;--tw-invert: ;--tw-saturate: ;--tw-sepia: ;--tw-drop-shadow: ;--tw-backdrop-blur: ;--tw-backdrop-brightness: ;--tw-backdrop-contrast: ;--tw-backdrop-grayscale: ;--tw-backdrop-hue-rotate: ;--tw-backdrop-invert: ;--tw-backdrop-opacity: ;--tw-backdrop-saturate: ;--tw-backdrop-sepia: ;--tw-contain-size: ;--tw-contain-layout: ;--tw-contain-paint: ;--tw-contain-style: }/* ! tailwindcss v3.4.17 | MIT License | https://tailwindcss.com */*,::after,::before{box-sizing:border-box;border-width:0;border-style:solid;border-color:#e5e7eb}::after,::before{--tw-content:''}:host,html{line-height:1.5;-webkit-text-size-adjust:100%;-moz-tab-size:4;tab-size:4;font-family:Inter, sans-serif;font-feature-settings:normal;font-variation-settings:normal;-webkit-tap-highlight-color:transparent}body{margin:0;line-height:inherit}hr{height:0;color:inherit;border-top-width:1px}abbr:where([title]){-webkit-text-decoration:underline dotted;text-decoration:underline dotted}h1,h2,h3,h4,h5,h6{font-size:inherit;font-weight:inherit}a{color:inherit;text-decoration:inherit}b,strong{font-weight:bolder}code,kbd,pre,samp{font-family:JetBrains Mono, monospace;font-feature-settings:normal;font-variation-settings:normal;font-size:1em}small{font-size:80%}sub,sup{font-size:75%;line-height:0;position:relative;vertical-align:baseline}sub{bottom:-.25em}sup{top:-.5em}table{text-indent:0;border-color:inherit;border-collapse:collapse}button,input,optgroup,select,textarea{font-family:inherit;font-feature-settings:inherit;font-variation-settings:inherit;font-size:100%;font-weight:inherit;line-height:inherit;letter-spacing:inherit;color:inherit;margin:0;padding:0}button,select{text-transform:none}button,input:where([type=button]),input:where([type=reset]),input:where([type=submit]){-webkit-appearance:button;background-color:transparent;background-image:none}:-moz-focusring{outline:auto}:-moz-ui-invalid{box-shadow:none}progress{vertical-align:baseline}::-webkit-inner-spin-button,::-webkit-outer-spin-button{height:auto}[type=search]{-webkit-appearance:textfield;outline-offset:-2px}::-webkit-search-decoration{-webkit-appearance:none}::-webkit-file-upload-button{-webkit-appearance:button;font:inherit}summary{display:list-item}blockquote,dd,dl,figure,h1,h2,h3,h4,h5,h6,hr,p,pre{margin:0}fieldset{margin:0;padding:0}legend{padding:0}menu,ol,ul{list-style:none;margin:0;padding:0}dialog{padding:0}textarea{resize:vertical}input::placeholder,textarea::placeholder{opacity:1;color:#9ca3af}[role=button],button{cursor:pointer}:disabled{cursor:default}audio,canvas,embed,iframe,img,object,svg,video{display:block;vertical-align:middle}img,video{max-width:100%;height:auto}[hidden]:where(:not([hidden=until-found])){display:none}.pointer-events-none{pointer-events:none}.pointer-events-auto{pointer-events:auto}.fixed{position:fixed}.absolute{position:absolute}.relative{position:relative}.inset-0{inset:0px}.bottom-0{bottom:0px}.bottom-20{bottom:5rem}.bottom-3{bottom:0.75rem}.left-0{left:0px}.left-1\/2{left:50%}.left-3{left:0.75rem}.right-3{right:0.75rem}.right-4{right:1rem}.right-5{right:1.25rem}.top-0{top:0px}.top-16{top:4rem}.top-3{top:0.75rem}.z-10{z-index:10}.z-20{z-index:20}.z-30{z-index:30}.z-40{z-index:40}.z-50{z-index:50}.m-2\.5{margin:0.625rem}.mx-0\.5{margin-left:0.125rem;margin-right:0.125rem}.mx-1{margin-left:0.25rem;margin-right:0.25rem}.mx-auto{margin-left:auto;margin-right:auto}.my-0\.5{margin-top:0.125rem;margin-bottom:0.125rem}.my-1\.5{margin-top:0.375rem;margin-bottom:0.375rem}.mb-0\.5{margin-bottom:0.125rem}.mb-1{margin-bottom:0.25rem}.mb-1\.5{margin-bottom:0.375rem}.mb-2{margin-bottom:0.5rem}.mb-2\.5{margin-bottom:0.625rem}.mb-3{margin-bottom:0.75rem}.mt-0\.5{margin-top:0.125rem}.mt-2{margin-top:0.5rem}.-ml-2{margin-left:-0.5rem}.mt-1{margin-top:0.25rem}.mt-1\.5{margin-top:0.375rem}.block{display:block}.flex{display:flex}.grid{display:grid}.hidden{display:none}.h-14{height:3.5rem}.h-2{height:0.5rem}.h-3\.5{height:0.875rem}.h-4{height:1rem}.h-5{height:1.25rem}.h-6{height:1.5rem}.h-7{height:1.75rem}.h-8{height:2rem}.h-9{height:2.25rem}.h-full{height:100%}.h-screen{height:100vh}.h-2\.5{height:0.625rem}.h-3{height:0.75rem}.h-\[72\%\]{height:72%}.max-h-24{max-height:6rem}.w-10{width:2.5rem}.w-2{width:0.5rem}.w-3\.5{width:0.875rem}.w-4{width:1rem}.w-5{width:1.25rem}.w-6{width:1.5rem}.w-60{width:15rem}.w-64{width:16rem}.w-7{width:1.75rem}.w-72{width:18rem}.w-8{width:2rem}.w-80{width:20rem}.w-9{width:2.25rem}.w-fit{width:-moz-fit-content;width:fit-content}.w-full{width:100%}.w-px{width:1px}.w-screen{width:100vw}.w-\[72\%\]{width:72%}.min-w-0{min-width:0px}.min-w-\[40px\]{min-width:40px}.max-w-\[85\%\]{max-width:85%}.max-w-full{max-width:100%}.max-w-md{max-width:28rem}.flex-1{flex:1 1 0%}.shrink-0{flex-shrink:0}.origin-top-left{transform-origin:top left}.-translate-x-1\/2{--tw-translate-x:-50%;transform:translate(var(--tw-translate-x), var(--tw-translate-y)) rotate(var(--tw-rotate)) skewX(var(--tw-skew-x)) skewY(var(--tw-skew-y)) scaleX(var(--tw-scale-x)) scaleY(var(--tw-scale-y))}.rotate-45{--tw-rotate:45deg;transform:translate(var(--tw-translate-x), var(--tw-translate-y)) rotate(var(--tw-rotate)) skewX(var(--tw-skew-x)) skewY(var(--tw-skew-y)) scaleX(var(--tw-scale-x)) scaleY(var(--tw-scale-y))}.transform{transform:translate(var(--tw-translate-x), var(--tw-translate-y)) rotate(var(--tw-rotate)) skewX(var(--tw-skew-x)) skewY(var(--tw-skew-y)) scaleX(var(--tw-scale-x)) scaleY(var(--tw-scale-y))}@keyframes ping{75%, 100%{transform:scale(2);opacity:0}}.animate-ping{animation:ping 1s cubic-bezier(0, 0, 0.2, 1) infinite}@keyframes pulse{50%{opacity:.5}}.animate-pulse{animation:pulse 2s cubic-bezier(0.4, 0, 0.6, 1) infinite}.cursor-crosshair{cursor:crosshair}.cursor-pointer{cursor:pointer}.cursor-grab{cursor:grab}.cursor-move{cursor:move}.select-none{-webkit-user-select:none;user-select:none}.grid-cols-2{grid-template-columns:repeat(2, minmax(0, 1fr))}.grid-cols-4{grid-template-columns:repeat(4, minmax(0, 1fr))}.flex-col{flex-direction:column}.flex-wrap{flex-wrap:wrap}.items-start{align-items:flex-start}.items-center{align-items:center}.justify-end{justify-content:flex-end}.justify-center{justify-content:center}.justify-between{justify-content:space-between}.justify-evenly{justify-content:space-evenly}.gap-0\.5{gap:0.125rem}.gap-1{gap:0.25rem}.gap-1\.5{gap:0.375rem}.gap-2{gap:0.5rem}.gap-2\.5{gap:0.625rem}.gap-3{gap:0.75rem}.-space-x-1\.5 > :not([hidden]) ~ :not([hidden]){--tw-space-x-reverse:0;margin-right:calc(-0.375rem * var(--tw-space-x-reverse));margin-left:calc(-0.375rem * calc(1 - var(--tw-space-x-reverse)))}.space-y-1\.5 > :not([hidden]) ~ :not([hidden]){--tw-space-y-reverse:0;margin-top:calc(0.375rem * calc(1 - var(--tw-space-y-reverse)));margin-bottom:calc(0.375rem * var(--tw-space-y-reverse))}.space-y-2 > :not([hidden]) ~ :not([hidden]){--tw-space-y-reverse:0;margin-top:calc(0.5rem * calc(1 - var(--tw-space-y-reverse)));margin-bottom:calc(0.5rem * var(--tw-space-y-reverse))}.space-y-3\.5 > :not([hidden]) ~ :not([hidden]){--tw-space-y-reverse:0;margin-top:calc(0.875rem * calc(1 - var(--tw-space-y-reverse)));margin-bottom:calc(0.875rem * var(--tw-space-y-reverse))}.overflow-hidden{overflow:hidden}.overflow-visible{overflow:visible}.overflow-y-auto{overflow-y:auto}.truncate{overflow:hidden;text-overflow:ellipsis;white-space:nowrap}.rounded{border-radius:0.25rem}.rounded-2xl{border-radius:1rem}.rounded-full{border-radius:9999px}.rounded-lg{border-radius:0.5rem}.rounded-md{border-radius:0.375rem}.rounded-xl{border-radius:0.75rem}.border{border-width:1px}.border-2{border-width:2px}.border-b{border-bottom-width:1px}.border-l{border-left-width:1px}.border-r{border-right-width:1px}.border-t{border-top-width:1px}.border-dashed{border-style:dashed}.border-amber-300{--tw-border-opacity:1;border-color:rgb(252 211 77 / var(--tw-border-opacity, 1))}.border-amber-300\/80{border-color:rgb(252 211 77 / 0.8)}.border-amber-400\/40{border-color:rgb(251 191 36 / 0.4)}.border-amber-500\/30{border-color:rgb(245 158 11 / 0.3)}.border-amber-500\/40{border-color:rgb(245 158 11 / 0.4)}.border-amber-700\/30{border-color:rgb(180 83 9 / 0.3)}.border-emerald-400{--tw-border-opacity:1;border-color:rgb(52 211 153 / var(--tw-border-opacity, 1))}.border-emerald-500\/40{border-color:rgb(16 185 129 / 0.4)}.border-emerald-600\/50{border-color:rgb(5 150 105 / 0.5)}.border-emerald-700\/50{border-color:rgb(4 120 87 / 0.5)}.border-emerald-800\/40{border-color:rgb(6 95 70 / 0.4)}.border-rose-300{--tw-border-opacity:1;border-color:rgb(253 164 175 / var(--tw-border-opacity, 1))}.border-sky-300{--tw-border-opacity:1;border-color:rgb(125 211 252 / var(--tw-border-opacity, 1))}.border-stone-700{--tw-border-opacity:1;border-color:rgb(68 64 60 / var(--tw-border-opacity, 1))}.border-stone-700\/80{border-color:rgb(68 64 60 / 0.8)}.border-stone-800{--tw-border-opacity:1;border-color:rgb(41 37 36 / var(--tw-border-opacity, 1))}.border-stone-800\/90{border-color:rgb(41 37 36 / 0.9)}.border-stone-900{--tw-border-opacity:1;border-color:rgb(28 25 23 / var(--tw-border-opacity, 1))}.border-white\/10{border-color:rgb(255 255 255 / 0.1)}.border-white\/15{border-color:rgb(255 255 255 / 0.15)}.border-rose-500\/30{border-color:rgb(244 63 94 / 0.3)}.border-sky-300\/60{border-color:rgb(125 211 252 / 0.6)}.border-stone-600\/50{border-color:rgb(87 83 78 / 0.5)}.border-white\/25{border-color:rgb(255 255 255 / 0.25)}.bg-\[\#121315\]{--tw-bg-opacity:1;background-color:rgb(18 19 21 / var(--tw-bg-opacity, 1))}.bg-\[\#191b1e\]{--tw-bg-opacity:1;background-color:rgb(25 27 30 / var(--tw-bg-opacity, 1))}.bg-\[\#1c1e21\]{--tw-bg-opacity:1;background-color:rgb(28 30 33 / var(--tw-bg-opacity, 1))}.bg-\[\#1e2024\]{--tw-bg-opacity:1;background-color:rgb(30 32 36 / var(--tw-bg-opacity, 1))}.bg-amber-100\/90{background-color:rgb(254 243 199 / 0.9)}.bg-amber-300\/30{background-color:rgb(252 211 77 / 0.3)}.bg-amber-400{--tw-bg-opacity:1;background-color:rgb(251 191 36 / var(--tw-bg-opacity, 1))}.bg-amber-500\/15{background-color:rgb(245 158 11 / 0.15)}.bg-amber-500\/20{background-color:rgb(245 158 11 / 0.2)}.bg-amber-600{--tw-bg-opacity:1;background-color:rgb(217 119 6 / var(--tw-bg-opacity, 1))}.bg-amber-800{--tw-bg-opacity:1;background-color:rgb(146 64 14 / var(--tw-bg-opacity, 1))}.bg-amber-950\/30{background-color:rgb(69 26 3 / 0.3)}.bg-black\/50{background-color:rgb(0 0 0 / 0.5)}.bg-black\/70{background-color:rgb(0 0 0 / 0.7)}.bg-emerald-400{--tw-bg-opacity:1;background-color:rgb(52 211 153 / var(--tw-bg-opacity, 1))}.bg-emerald-600{--tw-bg-opacity:1;background-color:rgb(5 150 105 / var(--tw-bg-opacity, 1))}.bg-emerald-600\/30{background-color:rgb(5 150 105 / 0.3)}.bg-emerald-900\/80{background-color:rgb(6 78 59 / 0.8)}.bg-emerald-950{--tw-bg-opacity:1;background-color:rgb(2 44 34 / var(--tw-bg-opacity, 1))}.bg-emerald-950\/30{background-color:rgb(2 44 34 / 0.3)}.bg-emerald-950\/40{background-color:rgb(2 44 34 / 0.4)}.bg-rose-300{--tw-bg-opacity:1;background-color:rgb(253 164 175 / var(--tw-bg-opacity, 1))}.bg-rose-300\/30{background-color:rgb(253 164 175 / 0.3)}.bg-rose-600{--tw-bg-opacity:1;background-color:rgb(225 29 72 / var(--tw-bg-opacity, 1))}.bg-sky-300\/30{background-color:rgb(125 211 252 / 0.3)}.bg-sky-600{--tw-bg-opacity:1;background-color:rgb(2 132 199 / var(--tw-bg-opacity, 1))}.bg-stone-800{--tw-bg-opacity:1;background-color:rgb(41 37 36 / var(--tw-bg-opacity, 1))}.bg-stone-800\/80{background-color:rgb(41 37 36 / 0.8)}.bg-stone-800\/90{background-color:rgb(41 37 36 / 0.9)}.bg-stone-900{--tw-bg-opacity:1;background-color:rgb(28 25 23 / var(--tw-bg-opacity, 1))}.bg-stone-900\/90{background-color:rgb(28 25 23 / 0.9)}.bg-stone-900\/95{background-color:rgb(28 25 23 / 0.95)}.bg-stone-950{--tw-bg-opacity:1;background-color:rgb(12 10 9 / var(--tw-bg-opacity, 1))}.bg-stone-950\/60{background-color:rgb(12 10 9 / 0.6)}.bg-stone-950\/80{background-color:rgb(12 10 9 / 0.8)}.bg-stone-950\/90{background-color:rgb(12 10 9 / 0.9)}.bg-white\/15{background-color:rgb(255 255 255 / 0.15)}.bg-black\/65{background-color:rgb(0 0 0 / 0.65)}.bg-purple-600{--tw-bg-opacity:1;background-color:rgb(147 51 234 / var(--tw-bg-opacity, 1))}.bg-rose-500\/20{background-color:rgb(244 63 94 / 0.2)}.bg-white\/\[0\.03\]{background-color:rgb(255 255 255 / 0.03)}.bg-white\/20{background-color:rgb(255 255 255 / 0.2)}.bg-gradient-to-br{background-image:linear-gradient(to bottom right, var(--tw-gradient-stops))}.bg-gradient-to-r{background-image:linear-gradient(to right, var(--tw-gradient-stops))}.from-emerald-600{--tw-gradient-from:#059669 var(--tw-gradient-from-position);--tw-gradient-to:rgb(5 150 105 / 0) var(--tw-gradient-to-position);--tw-gradient-stops:var(--tw-gradient-from), var(--tw-gradient-to)}.from-emerald-700{--tw-gradient-from:#047857 var(--tw-gradient-from-position);--tw-gradient-to:rgb(4 120 87 / 0) var(--tw-gradient-to-position);--tw-gradient-stops:var(--tw-gradient-from), var(--tw-gradient-to)}.from-stone-900\/15{--tw-gradient-from:rgb(28 25 23 / 0.15) var(--tw-gradient-from-position);--tw-gradient-to:rgb(28 25 23 / 0) var(--tw-gradient-to-position);--tw-gradient-stops:var(--tw-gradient-from), var(--tw-gradient-to)}.from-stone-400{--tw-gradient-from:#a8a29e var(--tw-gradient-from-position);--tw-gradient-to:rgb(168 162 158 / 0) var(--tw-gradient-to-position);--tw-gradient-stops:var(--tw-gradient-from), var(--tw-gradient-to)}.via-stone-200{--tw-gradient-to:rgb(231 229 228 / 0)  var(--tw-gradient-to-position);--tw-gradient-stops:var(--tw-gradient-from), #e7e5e4 var(--tw-gradient-via-position), var(--tw-gradient-to)}.to-teal-600{--tw-gradient-to:#0d9488 var(--tw-gradient-to-position)}.to-teal-900{--tw-gradient-to:#134e4a var(--tw-gradient-to-position)}.to-transparent{--tw-gradient-to:transparent var(--tw-gradient-to-position)}.to-stone-500{--tw-gradient-to:#78716c var(--tw-gradient-to-position)}.p-1{padding:0.25rem}.p-2{padding:0.5rem}.p-2\.5{padding:0.625rem}.p-3{padding:0.75rem}.p-3\.5{padding:0.875rem}.p-4{padding:1rem}.p-5{padding:1.25rem}.px-1{padding-left:0.25rem;padding-right:0.25rem}.px-1\.5{padding-left:0.375rem;padding-right:0.375rem}.px-2{padding-left:0.5rem;padding-right:0.5rem}.px-2\.5{padding-left:0.625rem;padding-right:0.625rem}.px-3{padding-left:0.75rem;padding-right:0.75rem}.px-3\.5{padding-left:0.875rem;padding-right:0.875rem}.px-4{padding-left:1rem;padding-right:1rem}.py-0\.5{padding-top:0.125rem;padding-bottom:0.125rem}.py-1{padding-top:0.25rem;padding-bottom:0.25rem}.py-1\.5{padding-top:0.375rem;padding-bottom:0.375rem}.py-2{padding-top:0.5rem;padding-bottom:0.5rem}.py-4{padding-top:1rem;padding-bottom:1rem}.px-6{padding-left:1.5rem;padding-right:1.5rem}.pb-3\.5{padding-bottom:0.875rem}.pl-1{padding-left:0.25rem}.pt-2{padding-top:0.5rem}.pt-2\.5{padding-top:0.625rem}.pt-1{padding-top:0.25rem}.text-left{text-align:left}.text-center{text-align:center}.font-mono{font-family:JetBrains Mono, monospace}.text-\[10px\]{font-size:10px}.text-\[11px\]{font-size:11px}.text-\[9px\]{font-size:9px}.text-base{font-size:1rem;line-height:1.5rem}.text-lg{font-size:1.125rem;line-height:1.75rem}.text-sm{font-size:0.875rem;line-height:1.25rem}.text-xl{font-size:1.25rem;line-height:1.75rem}.text-xs{font-size:0.75rem;line-height:1rem}.font-bold{font-weight:700}.font-medium{font-weight:500}.font-semibold{font-weight:600}.uppercase{text-transform:uppercase}.italic{font-style:italic}.leading-none{line-height:1}.leading-relaxed{line-height:1.625}.leading-snug{line-height:1.375}.leading-tight{line-height:1.25}.tracking-tight{letter-spacing:-0.025em}.tracking-wider{letter-spacing:0.05em}.text-amber-100{--tw-text-opacity:1;color:rgb(254 243 199 / var(--tw-text-opacity, 1))}.text-amber-200{--tw-text-opacity:1;color:rgb(253 230 138 / var(--tw-text-opacity, 1))}.text-amber-300{--tw-text-opacity:1;color:rgb(252 211 77 / var(--tw-text-opacity, 1))}.text-amber-400{--tw-text-opacity:1;color:rgb(251 191 36 / var(--tw-text-opacity, 1))}.text-amber-50{--tw-text-opacity:1;color:rgb(255 251 235 / var(--tw-text-opacity, 1))}.text-amber-900{--tw-text-opacity:1;color:rgb(120 53 15 / var(--tw-text-opacity, 1))}.text-emerald-200{--tw-text-opacity:1;color:rgb(167 243 208 / var(--tw-text-opacity, 1))}.text-emerald-200\/90{color:rgb(167 243 208 / 0.9)}.text-emerald-300{--tw-text-opacity:1;color:rgb(110 231 183 / var(--tw-text-opacity, 1))}.text-emerald-400\/80{color:rgb(52 211 153 / 0.8)}.text-emerald-500{--tw-text-opacity:1;color:rgb(16 185 129 / var(--tw-text-opacity, 1))}.text-sky-300{--tw-text-opacity:1;color:rgb(125 211 252 / var(--tw-text-opacity, 1))}.text-stone-100{--tw-text-opacity:1;color:rgb(245 245 244 / var(--tw-text-opacity, 1))}.text-stone-200{--tw-text-opacity:1;color:rgb(231 229 228 / var(--tw-text-opacity, 1))}.text-stone-300{--tw-text-opacity:1;color:rgb(214 211 209 / var(--tw-text-opacity, 1))}.text-stone-400{--tw-text-opacity:1;color:rgb(168 162 158 / var(--tw-text-opacity, 1))}.text-stone-500{--tw-text-opacity:1;color:rgb(120 113 108 / var(--tw-text-opacity, 1))}.text-stone-800{--tw-text-opacity:1;color:rgb(41 37 36 / var(--tw-text-opacity, 1))}.text-white{--tw-text-opacity:1;color:rgb(255 255 255 / var(--tw-text-opacity, 1))}.text-white\/30{color:rgb(255 255 255 / 0.3)}.text-yellow-300{--tw-text-opacity:1;color:rgb(253 224 71 / var(--tw-text-opacity, 1))}.text-rose-300{--tw-text-opacity:1;color:rgb(253 164 175 / var(--tw-text-opacity, 1))}.underline{-webkit-text-decoration-line:underline;text-decoration-line:underline}.decoration-amber-400{-webkit-text-decoration-color:#fbbf24;text-decoration-color:#fbbf24}.placeholder-stone-500::placeholder{--tw-placeholder-opacity:1;color:rgb(120 113 108 / var(--tw-placeholder-opacity, 1))}.opacity-20{opacity:0.2}.opacity-75{opacity:0.75}.shadow{--tw-shadow:0 1px 3px 0 rgb(0 0 0 / 0.1), 0 1px 2px -1px rgb(0 0 0 / 0.1);--tw-shadow-colored:0 1px 3px 0 var(--tw-shadow-color), 0 1px 2px -1px var(--tw-shadow-color);box-shadow:var(--tw-ring-offset-shadow, 0 0 #0000), var(--tw-ring-shadow, 0 0 #0000), var(--tw-shadow)}.shadow-2xl{--tw-shadow:0 25px 50px -12px rgb(0 0 0 / 0.25);--tw-shadow-colored:0 25px 50px -12px var(--tw-shadow-color);box-shadow:var(--tw-ring-offset-shadow, 0 0 #0000), var(--tw-ring-shadow, 0 0 #0000), var(--tw-shadow)}.shadow-inner{--tw-shadow:inset 0 2px 4px 0 rgb(0 0 0 / 0.05);--tw-shadow-colored:inset 0 2px 4px 0 var(--tw-shadow-color);box-shadow:var(--tw-ring-offset-shadow, 0 0 #0000), var(--tw-ring-shadow, 0 0 #0000), var(--tw-shadow)}.shadow-lg{--tw-shadow:0 10px 15px -3px rgb(0 0 0 / 0.1), 0 4px 6px -4px rgb(0 0 0 / 0.1);--tw-shadow-colored:0 10px 15px -3px var(--tw-shadow-color), 0 4px 6px -4px var(--tw-shadow-color);box-shadow:var(--tw-ring-offset-shadow, 0 0 #0000), var(--tw-ring-shadow, 0 0 #0000), var(--tw-shadow)}.shadow-md{--tw-shadow:0 4px 6px -1px rgb(0 0 0 / 0.1), 0 2px 4px -2px rgb(0 0 0 / 0.1);--tw-shadow-colored:0 4px 6px -1px var(--tw-shadow-color), 0 2px 4px -2px var(--tw-shadow-color);box-shadow:var(--tw-ring-offset-shadow, 0 0 #0000), var(--tw-ring-shadow, 0 0 #0000), var(--tw-shadow)}.shadow-sm{--tw-shadow:0 1px 2px 0 rgb(0 0 0 / 0.05);--tw-shadow-colored:0 1px 2px 0 var(--tw-shadow-color);box-shadow:var(--tw-ring-offset-shadow, 0 0 #0000), var(--tw-ring-shadow, 0 0 #0000), var(--tw-shadow)}.shadow-xl{--tw-shadow:0 20px 25px -5px rgb(0 0 0 / 0.1), 0 8px 10px -6px rgb(0 0 0 / 0.1);--tw-shadow-colored:0 20px 25px -5px var(--tw-shadow-color), 0 8px 10px -6px var(--tw-shadow-color);box-shadow:var(--tw-ring-offset-shadow, 0 0 #0000), var(--tw-ring-shadow, 0 0 #0000), var(--tw-shadow)}.ring-1{--tw-ring-offset-shadow:var(--tw-ring-inset) 0 0 0 var(--tw-ring-offset-width) var(--tw-ring-offset-color);--tw-ring-shadow:var(--tw-ring-inset) 0 0 0 calc(1px + var(--tw-ring-offset-width)) var(--tw-ring-color);box-shadow:var(--tw-ring-offset-shadow), var(--tw-ring-shadow), var(--tw-shadow, 0 0 #0000)}.ring-2{--tw-ring-offset-shadow:var(--tw-ring-inset) 0 0 0 var(--tw-ring-offset-width) var(--tw-ring-offset-color);--tw-ring-shadow:var(--tw-ring-inset) 0 0 0 calc(2px + var(--tw-ring-offset-width)) var(--tw-ring-color);box-shadow:var(--tw-ring-offset-shadow), var(--tw-ring-shadow), var(--tw-shadow, 0 0 #0000)}.ring-amber-300\/70{--tw-ring-color:rgb(252 211 77 / 0.7)}.ring-amber-400\/90{--tw-ring-color:rgb(251 191 36 / 0.9)}.drop-shadow{--tw-drop-shadow:drop-shadow(0 1px 2px rgb(0 0 0 / 0.1)) drop-shadow(0 1px 1px rgb(0 0 0 / 0.06));filter:var(--tw-blur) var(--tw-brightness) var(--tw-contrast) var(--tw-grayscale) var(--tw-hue-rotate) var(--tw-invert) var(--tw-saturate) var(--tw-sepia) var(--tw-drop-shadow)}.drop-shadow-lg{--tw-drop-shadow:drop-shadow(0 10px 8px rgb(0 0 0 / 0.04)) drop-shadow(0 4px 3px rgb(0 0 0 / 0.1));filter:var(--tw-blur) var(--tw-brightness) var(--tw-contrast) var(--tw-grayscale) var(--tw-hue-rotate) var(--tw-invert) var(--tw-saturate) var(--tw-sepia) var(--tw-drop-shadow)}.drop-shadow-md{--tw-drop-shadow:drop-shadow(0 4px 3px rgb(0 0 0 / 0.07)) drop-shadow(0 2px 2px rgb(0 0 0 / 0.06));filter:var(--tw-blur) var(--tw-brightness) var(--tw-contrast) var(--tw-grayscale) var(--tw-hue-rotate) var(--tw-invert) var(--tw-saturate) var(--tw-sepia) var(--tw-drop-shadow)}.backdrop-blur{--tw-backdrop-blur:blur(8px);-webkit-backdrop-filter:var(--tw-backdrop-blur) var(--tw-backdrop-brightness) var(--tw-backdrop-contrast) var(--tw-backdrop-grayscale) var(--tw-backdrop-hue-rotate) var(--tw-backdrop-invert) var(--tw-backdrop-opacity) var(--tw-backdrop-saturate) var(--tw-backdrop-sepia);backdrop-filter:var(--tw-backdrop-blur) var(--tw-backdrop-brightness) var(--tw-backdrop-contrast) var(--tw-backdrop-grayscale) var(--tw-backdrop-hue-rotate) var(--tw-backdrop-invert) var(--tw-backdrop-opacity) var(--tw-backdrop-saturate) var(--tw-backdrop-sepia)}.backdrop-blur-md{--tw-backdrop-blur:blur(12px);-webkit-backdrop-filter:var(--tw-backdrop-blur) var(--tw-backdrop-brightness) var(--tw-backdrop-contrast) var(--tw-backdrop-grayscale) var(--tw-backdrop-hue-rotate) var(--tw-backdrop-invert) var(--tw-backdrop-opacity) var(--tw-backdrop-saturate) var(--tw-backdrop-sepia);backdrop-filter:var(--tw-backdrop-blur) var(--tw-backdrop-brightness) var(--tw-backdrop-contrast) var(--tw-backdrop-grayscale) var(--tw-backdrop-hue-rotate) var(--tw-backdrop-invert) var(--tw-backdrop-opacity) var(--tw-backdrop-saturate) var(--tw-backdrop-sepia)}.backdrop-blur-sm{--tw-backdrop-blur:blur(4px);-webkit-backdrop-filter:var(--tw-backdrop-blur) var(--tw-backdrop-brightness) var(--tw-backdrop-contrast) var(--tw-backdrop-grayscale) var(--tw-backdrop-hue-rotate) var(--tw-backdrop-invert) var(--tw-backdrop-opacity) var(--tw-backdrop-saturate) var(--tw-backdrop-sepia);backdrop-filter:var(--tw-backdrop-blur) var(--tw-backdrop-brightness) var(--tw-backdrop-contrast) var(--tw-backdrop-grayscale) var(--tw-backdrop-hue-rotate) var(--tw-backdrop-invert) var(--tw-backdrop-opacity) var(--tw-backdrop-saturate) var(--tw-backdrop-sepia)}.backdrop-blur-xl{--tw-backdrop-blur:blur(24px);-webkit-backdrop-filter:var(--tw-backdrop-blur) var(--tw-backdrop-brightness) var(--tw-backdrop-contrast) var(--tw-backdrop-grayscale) var(--tw-backdrop-hue-rotate) var(--tw-backdrop-invert) var(--tw-backdrop-opacity) var(--tw-backdrop-saturate) var(--tw-backdrop-sepia);backdrop-filter:var(--tw-backdrop-blur) var(--tw-backdrop-brightness) var(--tw-backdrop-contrast) var(--tw-backdrop-grayscale) var(--tw-backdrop-hue-rotate) var(--tw-backdrop-invert) var(--tw-backdrop-opacity) var(--tw-backdrop-saturate) var(--tw-backdrop-sepia)}.transition{transition-property:color, background-color, border-color, fill, stroke, opacity, box-shadow, transform, filter, -webkit-text-decoration-color, -webkit-backdrop-filter;transition-property:color, background-color, border-color, text-decoration-color, fill, stroke, opacity, box-shadow, transform, filter, backdrop-filter;transition-property:color, background-color, border-color, text-decoration-color, fill, stroke, opacity, box-shadow, transform, filter, backdrop-filter, -webkit-text-decoration-color, -webkit-backdrop-filter;transition-timing-function:cubic-bezier(0.4, 0, 0.2, 1);transition-duration:150ms}.transition-all{transition-property:all;transition-timing-function:cubic-bezier(0.4, 0, 0.2, 1);transition-duration:150ms}.transition-colors{transition-property:color, background-color, border-color, fill, stroke, -webkit-text-decoration-color;transition-property:color, background-color, border-color, text-decoration-color, fill, stroke;transition-property:color, background-color, border-color, text-decoration-color, fill, stroke, -webkit-text-decoration-color;transition-timing-function:cubic-bezier(0.4, 0, 0.2, 1);transition-duration:150ms}.transition-shadow{transition-property:box-shadow;transition-timing-function:cubic-bezier(0.4, 0, 0.2, 1);transition-duration:150ms}.transition-transform{transition-property:transform;transition-timing-function:cubic-bezier(0.4, 0, 0.2, 1);transition-duration:150ms}.duration-300{transition-duration:300ms}.duration-500{transition-duration:500ms}.will-change-transform{will-change:transform}.hover\:scale-125:hover{--tw-scale-x:1.25;--tw-scale-y:1.25;transform:translate(var(--tw-translate-x), var(--tw-translate-y)) rotate(var(--tw-rotate)) skewX(var(--tw-skew-x)) skewY(var(--tw-skew-y)) scaleX(var(--tw-scale-x)) scaleY(var(--tw-scale-y))}.hover\:border-amber-400:hover{--tw-border-opacity:1;border-color:rgb(251 191 36 / var(--tw-border-opacity, 1))}.hover\:border-sky-400:hover{--tw-border-opacity:1;border-color:rgb(56 189 248 / var(--tw-border-opacity, 1))}.hover\:border-emerald-500\/50:hover{border-color:rgb(16 185 129 / 0.5)}.hover\:bg-amber-200\/70:hover{background-color:rgb(253 230 138 / 0.7)}.hover\:bg-amber-500\/25:hover{background-color:rgb(245 158 11 / 0.25)}.hover\:bg-amber-500\/30:hover{background-color:rgb(245 158 11 / 0.3)}.hover\:bg-black\/5:hover{background-color:rgb(0 0 0 / 0.05)}.hover\:bg-stone-700:hover{--tw-bg-opacity:1;background-color:rgb(68 64 60 / var(--tw-bg-opacity, 1))}.hover\:bg-stone-800:hover{--tw-bg-opacity:1;background-color:rgb(41 37 36 / var(--tw-bg-opacity, 1))}.hover\:bg-white\/10:hover{background-color:rgb(255 255 255 / 0.1)}.hover\:bg-stone-800\/95:hover{background-color:rgb(41 37 36 / 0.95)}.hover\:from-emerald-500:hover{--tw-gradient-from:#10b981 var(--tw-gradient-from-position);--tw-gradient-to:rgb(16 185 129 / 0) var(--tw-gradient-to-position);--tw-gradient-stops:var(--tw-gradient-from), var(--tw-gradient-to)}.hover\:to-teal-500:hover{--tw-gradient-to:#14b8a6 var(--tw-gradient-to-position)}.hover\:text-stone-200:hover{--tw-text-opacity:1;color:rgb(231 229 228 / var(--tw-text-opacity, 1))}.hover\:text-white:hover{--tw-text-opacity:1;color:rgb(255 255 255 / var(--tw-text-opacity, 1))}.hover\:opacity-100:hover{opacity:1}.focus\:border-amber-400:focus{--tw-border-opacity:1;border-color:rgb(251 191 36 / var(--tw-border-opacity, 1))}.focus\:border-amber-400\/70:focus{border-color:rgb(251 191 36 / 0.7)}.focus\:border-emerald-500\/60:focus{border-color:rgb(16 185 129 / 0.6)}.focus\:outline-none:focus{outline:2px solid transparent;outline-offset:2px}.focus\:ring-0:focus{--tw-ring-offset-shadow:var(--tw-ring-inset) 0 0 0 var(--tw-ring-offset-width) var(--tw-ring-offset-color);--tw-ring-shadow:var(--tw-ring-inset) 0 0 0 calc(0px + var(--tw-ring-offset-width)) var(--tw-ring-color);box-shadow:var(--tw-ring-offset-shadow), var(--tw-ring-shadow), var(--tw-shadow, 0 0 #0000)}.active\:cursor-grabbing:active{cursor:grabbing}.group:hover .group-hover\:scale-105{--tw-scale-x:1.05;--tw-scale-y:1.05;transform:translate(var(--tw-translate-x), var(--tw-translate-y)) rotate(var(--tw-rotate)) skewX(var(--tw-skew-x)) skewY(var(--tw-skew-y)) scaleX(var(--tw-scale-x)) scaleY(var(--tw-scale-y))}.group:hover .group-hover\:text-amber-200{--tw-text-opacity:1;color:rgb(253 230 138 / var(--tw-text-opacity, 1))}.group:hover .group-hover\:text-emerald-300{--tw-text-opacity:1;color:rgb(110 231 183 / var(--tw-text-opacity, 1))}@media (min-width: 640px){.sm\:block{display:block}.sm\:inline{display:inline}.sm\:flex{display:flex}.sm\:gap-2{gap:0.5rem}.sm\:p-3{padding:0.75rem}.sm\:p-3\.5{padding:0.875rem}.sm\:px-3{padding-left:0.75rem;padding-right:0.75rem}.sm\:px-5{padding-left:1.25rem;padding-right:1.25rem}}@media (min-width: 768px){.md\:block{display:block}.md\:inline{display:inline}}@media (min-width: 1024px){.lg\:block{display:block}}@media (min-width: 1280px){.xl\:inline{display:inline}.xl\:flex{display:flex}}</style></head>
+<body class="flex flex-col h-screen w-screen overflow-hidden text-stone-100">
+
+  <!-- TOP NAVIGATION & WORKSPACE HEADER -->
+  <header class="h-14 bg-[#1c1e21] border-b border-stone-800 px-3 sm:px-5 flex items-center justify-between z-40 shrink-0 shadow-md">
+    <!-- Left: Brand & Board Context -->
+    <div class="flex items-center gap-2.5 min-w-0">
+      <div class="flex items-center gap-2">
+        <div class="w-8 h-8 rounded-lg bg-gradient-to-br from-emerald-700 to-teal-900 border border-emerald-500/40 flex items-center justify-center shadow-inner shrink-0">
+          <svg class="w-4 h-4 text-amber-200" fill="none" stroke="currentColor" stroke-width="2.2" viewBox="0 0 24 24">
+            <path stroke-linecap="round" stroke-linejoin="round" d="M16.862 4.487l1.687-1.688a1.875 1.875 0 112.652 2.652L6.832 19.82a4.5 4.5 0 01-1.897 1.13l-2.685.8.8-2.685a4.5 4.5 0 011.13-1.897L16.863 4.487zm0 0L19.5 7.125"></path>
+          </svg>
+        </div>
+        <div class="hidden sm:block">
+          <div class="flex items-center gap-1.5">
+            <span class="font-semibold text-sm tracking-tight text-stone-100">ChalkFlow</span>
+            <span class="text-[10px] uppercase tracking-wider px-1.5 py-0.5 rounded bg-amber-500/20 text-amber-300 border border-amber-500/40 font-mono font-bold">v2.0</span>
+          </div>
+          <p class="text-[11px] text-stone-400 leading-none mt-0.5 truncate" id="workspaceSubtitle">Q4 Product Sync • Admin Master Board</p>
+        </div>
+      </div>
+
+      <div class="h-6 w-px bg-stone-800 hidden lg:block mx-1"></div>
+
+      <!-- Workspace / Project Switcher Dropdown -->
+      <div class="relative hidden md:block">
+        <select id="workspaceSelect" onchange="handleWorkspaceChange(this.value)" class="bg-stone-900/90 hover:bg-stone-800 text-stone-200 text-xs font-medium rounded-lg px-2.5 py-1.5 border border-stone-700/80 focus:outline-none focus:border-amber-400/70 transition cursor-pointer">
+          <option value="master">🏛️ Master Admin Chalkboard (Live Meeting)</option>
+          <option value="collab">👥 Team Shared Chalkboard (Architecture)</option>
+          <option value="notebook_alpha">📓 Personal Notebook — Project Alpha</option>
+          <option value="notebook_sprint">📓 Personal Notebook — Sprint Notes</option>
+        </select>
+      </div>
+    </div>
+
+    <!-- Center: Tactile Mode Switcher (Chalkboard vs Personal Notebook) -->
+    <div class="flex items-center bg-stone-950/90 p-1 rounded-xl border border-stone-800 shadow-inner shrink-0">
+      <button id="btnModeChalkboard" onclick="switchSurfaceMode('chalkboard')" class="flex items-center gap-1.5 px-2.5 sm:px-3 py-1.5 rounded-lg text-xs font-medium transition-all bg-emerald-900/80 text-amber-100 border border-emerald-600/50 shadow">
+        <span class="w-2 h-2 rounded-full bg-emerald-400 animate-pulse"></span>
+        <span>Master Chalkboard</span>
+      </button>
+      <button id="btnModeNotebook" onclick="switchSurfaceMode('notebook')" class="flex items-center gap-1.5 px-2.5 sm:px-3 py-1.5 rounded-lg text-xs font-medium transition-all text-stone-400 hover:text-stone-200">
+        <svg class="w-3.5 h-3.5 text-amber-400" fill="none" stroke="currentColor" stroke-width="2" viewBox="0 0 24 24">
+          <path stroke-linecap="round" stroke-linejoin="round" d="M12 6.042A8.967 8.967 0 006 3.75c-1.052 0-2.062.18-3 .512v14.25A8.987 8.987 0 016 18c2.305 0 4.408.867 6 2.292m0-14.25a8.966 8.966 0 016-2.292c1.052 0 2.062.18 3 .512v14.25A8.987 8.987 0 0018 18a8.967 8.967 0 00-6 2.292m0-14.25v14.25"></path>
+        </svg>
+        <span>Personal Notebook</span>
+      </button>
+    </div>
+
+    <!-- Right: Undo, Meeting Mode Toggle, Collaboration Avatars & Reset -->
+    <div class="flex items-center gap-1.5 sm:gap-2 shrink-0">
+      <button onclick="undoLastAction()" class="flex items-center gap-1 px-2.5 py-1.5 rounded-lg text-xs font-medium bg-stone-800 hover:bg-stone-700 text-stone-200 border border-stone-700 transition" title="Undo Last Stroke or Action (Ctrl+Z)">
+        <svg class="w-3.5 h-3.5 text-amber-300" fill="none" stroke="currentColor" stroke-width="2.2" viewBox="0 0 24 24">
+          <path stroke-linecap="round" stroke-linejoin="round" d="M9 15L3 9m0 0l6-6M3 9h12a6 6 0 010 12h-3"></path>
+        </svg>
+        <span class="hidden sm:inline">Undo</span>
+      </button>
+
+      <button id="toggleMeetingPanelsBtn" onclick="toggleMeetingSidebars()" class="flex items-center gap-1.5 px-2.5 py-1.5 rounded-lg text-xs font-medium bg-amber-500/15 text-amber-300 border border-amber-500/30 hover:bg-amber-500/25 transition">
+        <svg class="w-3.5 h-3.5" fill="none" stroke="currentColor" stroke-width="2" viewBox="0 0 24 24">
+          <path stroke-linecap="round" stroke-linejoin="round" d="M17 20h5v-2a3 3 0 00-5.356-1.857M17 20H7m10 0v-2c0-.656-.126-1.283-.356-1.857M7 20H2v-2a3 3 0 015.356-1.857M7 20v-2c0-.656.126-1.283.356-1.857m0 0a5.002 5.002 0 019.288 0M15 7a3 3 0 11-6 0 3 3 0 016 0z"></path>
+        </svg>
+        <span class="hidden xl:inline">Meeting Panels</span>
+      </button>
+
+      <div class="hidden xl:flex items-center -space-x-1.5 pl-1">
+        <div class="w-7 h-7 rounded-full bg-sky-600 border-2 border-stone-900 flex items-center justify-center text-[10px] font-bold" title="Dr. Elena Vance (Host)">EV</div>
+        <div class="w-7 h-7 rounded-full bg-amber-600 border-2 border-stone-900 flex items-center justify-center text-[10px] font-bold" title="Marcus Chen">MC</div>
+        <div class="w-7 h-7 rounded-full bg-rose-600 border-2 border-stone-900 flex items-center justify-center text-[10px] font-bold" title="Priya Nair">PN</div>
+      </div>
+
+      <button onclick="resetDemoBoard()" class="px-2.5 py-1.5 rounded-lg text-xs font-medium bg-stone-800 hover:bg-stone-700 text-stone-300 border border-stone-700 transition" title="Reset Demo Layout">
+        Reset
+      </button>
+    </div>
+  </header>
+
+  <!-- MAIN WORKSPACE AREA -->
+  <div class="flex-1 flex overflow-hidden relative bg-[#121315]">
+
+    <!-- LEFT SIDEBAR: MEETING ATTENDEES ROSTER -->
+    <aside id="leftSidebar" class="w-60 bg-[#191b1e] border-r border-stone-800/90 flex flex-col z-30 shrink-0 transition-all duration-300">
+      <div class="p-3 border-b border-stone-800 flex items-center justify-between">
+        <div>
+          <div class="flex items-center gap-1.5">
+            <span class="w-2 h-2 rounded-full bg-emerald-400"></span>
+            <h2 class="text-xs font-semibold uppercase tracking-wider text-stone-200">Meeting Attendees</h2>
+          </div>
+          <p class="text-[11px] text-stone-400 mt-0.5">Drag a person onto the board</p>
+        </div>
+        <span class="text-[11px] font-mono bg-stone-800 text-stone-300 px-2 py-0.5 rounded-md" id="attendeeCount">5</span>
+      </div>
+
+      <div class="px-3 pt-2.5">
+        <input id="attendeeSearch" type="text" oninput="filterAttendees(this.value)" placeholder="Filter roster..." class="w-full bg-stone-900/90 border border-stone-800 rounded-lg px-2.5 py-1.5 text-xs text-stone-200 placeholder-stone-500 focus:outline-none focus:border-emerald-500/60">
+      </div>
+
+      <div id="attendeeList" class="flex-1 overflow-y-auto thin-scroll p-3 space-y-2">
+        <div draggable="true" ondragstart="handleSidebarDragStart(event, 'attendee', 'att-1')" class="group p-2 rounded-xl bg-stone-900/90 hover:bg-stone-800/95 border border-stone-800 hover:border-emerald-500/50 cursor-grab active:cursor-grabbing transition flex items-center justify-between shadow-sm">
+          <div class="flex items-center gap-2 min-w-0">
+            <div class="w-7 h-7 rounded-full bg-sky-600 flex items-center justify-center text-[11px] font-bold text-white shrink-0 shadow">
+              EV
+            </div>
+            <div class="min-w-0">
+              <div class="text-xs font-semibold text-stone-100 truncate">Dr. Elena Vance</div>
+              <div class="text-[10px] text-stone-400 truncate">Product Lead</div>
+            </div>
+          </div>
+          <span class="text-[10px] px-1.5 py-0.5 rounded bg-stone-800 text-stone-400 group-hover:text-emerald-300 transition">Drag</span>
+        </div>
+      
+        <div draggable="true" ondragstart="handleSidebarDragStart(event, 'attendee', 'att-2')" class="group p-2 rounded-xl bg-stone-900/90 hover:bg-stone-800/95 border border-stone-800 hover:border-emerald-500/50 cursor-grab active:cursor-grabbing transition flex items-center justify-between shadow-sm">
+          <div class="flex items-center gap-2 min-w-0">
+            <div class="w-7 h-7 rounded-full bg-amber-600 flex items-center justify-center text-[11px] font-bold text-white shrink-0 shadow">
+              MC
+            </div>
+            <div class="min-w-0">
+              <div class="text-xs font-semibold text-stone-100 truncate">Marcus Chen</div>
+              <div class="text-[10px] text-stone-400 truncate">Systems Architect</div>
+            </div>
+          </div>
+          <span class="text-[10px] px-1.5 py-0.5 rounded bg-stone-800 text-stone-400 group-hover:text-emerald-300 transition">Drag</span>
+        </div>
+      
+        <div draggable="true" ondragstart="handleSidebarDragStart(event, 'attendee', 'att-3')" class="group p-2 rounded-xl bg-stone-900/90 hover:bg-stone-800/95 border border-stone-800 hover:border-emerald-500/50 cursor-grab active:cursor-grabbing transition flex items-center justify-between shadow-sm">
+          <div class="flex items-center gap-2 min-w-0">
+            <div class="w-7 h-7 rounded-full bg-rose-600 flex items-center justify-center text-[11px] font-bold text-white shrink-0 shadow">
+              PN
+            </div>
+            <div class="min-w-0">
+              <div class="text-xs font-semibold text-stone-100 truncate">Priya Nair</div>
+              <div class="text-[10px] text-stone-400 truncate">UX Design Lead</div>
+            </div>
+          </div>
+          <span class="text-[10px] px-1.5 py-0.5 rounded bg-stone-800 text-stone-400 group-hover:text-emerald-300 transition">Drag</span>
+        </div>
+      
+        <div draggable="true" ondragstart="handleSidebarDragStart(event, 'attendee', 'att-4')" class="group p-2 rounded-xl bg-stone-900/90 hover:bg-stone-800/95 border border-stone-800 hover:border-emerald-500/50 cursor-grab active:cursor-grabbing transition flex items-center justify-between shadow-sm">
+          <div class="flex items-center gap-2 min-w-0">
+            <div class="w-7 h-7 rounded-full bg-emerald-600 flex items-center justify-center text-[11px] font-bold text-white shrink-0 shadow">
+              DB
+            </div>
+            <div class="min-w-0">
+              <div class="text-xs font-semibold text-stone-100 truncate">Devon Brooks</div>
+              <div class="text-[10px] text-stone-400 truncate">Frontend Eng</div>
+            </div>
+          </div>
+          <span class="text-[10px] px-1.5 py-0.5 rounded bg-stone-800 text-stone-400 group-hover:text-emerald-300 transition">Drag</span>
+        </div>
+      
+        <div draggable="true" ondragstart="handleSidebarDragStart(event, 'attendee', 'att-5')" class="group p-2 rounded-xl bg-stone-900/90 hover:bg-stone-800/95 border border-stone-800 hover:border-emerald-500/50 cursor-grab active:cursor-grabbing transition flex items-center justify-between shadow-sm">
+          <div class="flex items-center gap-2 min-w-0">
+            <div class="w-7 h-7 rounded-full bg-purple-600 flex items-center justify-center text-[11px] font-bold text-white shrink-0 shadow">
+              HA
+            </div>
+            <div class="min-w-0">
+              <div class="text-xs font-semibold text-stone-100 truncate">Hannah Abbott</div>
+              <div class="text-[10px] text-stone-400 truncate">QA &amp; Release</div>
+            </div>
+          </div>
+          <span class="text-[10px] px-1.5 py-0.5 rounded bg-stone-800 text-stone-400 group-hover:text-emerald-300 transition">Drag</span>
+        </div>
+      </div>
+
+      <div class="p-2.5 m-2.5 rounded-xl bg-emerald-950/40 border border-emerald-800/40 text-[11px] text-emerald-200/90 leading-relaxed">
+        <div class="font-semibold text-emerald-300 mb-0.5 flex items-center gap-1">
+          <span>💡</span> Smart Task Linking
+        </div>
+        Drop an attendee on the board, then drag any <span class="underline decoration-amber-400">Deliverable</span> card onto them to schedule a calendar invite.
+      </div>
+    </aside>
+
+    <!-- CENTER: WOODEN FRAMED INFINITE CHALKBOARD / NOTEBOOK VIEWPORT -->
+    <main class="flex-1 min-w-0 p-2 sm:p-3.5 flex flex-col relative overflow-hidden">
+      <div id="outerFrame" class="flex-1 min-w-0 rounded-2xl flex flex-col relative overflow-hidden transition-all duration-500 wood-frame p-2 sm:p-3">
+
+        <!-- Inner Beveled Infinite Viewport -->
+        <div id="canvasViewport" class="flex-1 min-w-0 rounded-xl relative overflow-hidden cursor-crosshair transition-colors duration-500 surface-chalkboard wood-bevel-inner" style="cursor: default;">
+
+          <!-- Notebook Left Spiral Binding Visual -->
+          <div id="notebookSpiral" class="pointer-events-none absolute left-0 top-0 bottom-0 w-10 z-20 flex flex-col justify-evenly items-center py-4 bg-gradient-to-r from-stone-900/15 to-transparent hidden"><div class="w-6 h-2.5 rounded-full bg-gradient-to-r from-stone-400 via-stone-200 to-stone-500 shadow-md border border-stone-600/50 -ml-2"></div><div class="w-6 h-2.5 rounded-full bg-gradient-to-r from-stone-400 via-stone-200 to-stone-500 shadow-md border border-stone-600/50 -ml-2"></div><div class="w-6 h-2.5 rounded-full bg-gradient-to-r from-stone-400 via-stone-200 to-stone-500 shadow-md border border-stone-600/50 -ml-2"></div><div class="w-6 h-2.5 rounded-full bg-gradient-to-r from-stone-400 via-stone-200 to-stone-500 shadow-md border border-stone-600/50 -ml-2"></div><div class="w-6 h-2.5 rounded-full bg-gradient-to-r from-stone-400 via-stone-200 to-stone-500 shadow-md border border-stone-600/50 -ml-2"></div><div class="w-6 h-2.5 rounded-full bg-gradient-to-r from-stone-400 via-stone-200 to-stone-500 shadow-md border border-stone-600/50 -ml-2"></div><div class="w-6 h-2.5 rounded-full bg-gradient-to-r from-stone-400 via-stone-200 to-stone-500 shadow-md border border-stone-600/50 -ml-2"></div><div class="w-6 h-2.5 rounded-full bg-gradient-to-r from-stone-400 via-stone-200 to-stone-500 shadow-md border border-stone-600/50 -ml-2"></div><div class="w-6 h-2.5 rounded-full bg-gradient-to-r from-stone-400 via-stone-200 to-stone-500 shadow-md border border-stone-600/50 -ml-2"></div><div class="w-6 h-2.5 rounded-full bg-gradient-to-r from-stone-400 via-stone-200 to-stone-500 shadow-md border border-stone-600/50 -ml-2"></div><div class="w-6 h-2.5 rounded-full bg-gradient-to-r from-stone-400 via-stone-200 to-stone-500 shadow-md border border-stone-600/50 -ml-2"></div><div class="w-6 h-2.5 rounded-full bg-gradient-to-r from-stone-400 via-stone-200 to-stone-500 shadow-md border border-stone-600/50 -ml-2"></div><div class="w-6 h-2.5 rounded-full bg-gradient-to-r from-stone-400 via-stone-200 to-stone-500 shadow-md border border-stone-600/50 -ml-2"></div><div class="w-6 h-2.5 rounded-full bg-gradient-to-r from-stone-400 via-stone-200 to-stone-500 shadow-md border border-stone-600/50 -ml-2"></div><div class="w-6 h-2.5 rounded-full bg-gradient-to-r from-stone-400 via-stone-200 to-stone-500 shadow-md border border-stone-600/50 -ml-2"></div><div class="w-6 h-2.5 rounded-full bg-gradient-to-r from-stone-400 via-stone-200 to-stone-500 shadow-md border border-stone-600/50 -ml-2"></div><div class="w-6 h-2.5 rounded-full bg-gradient-to-r from-stone-400 via-stone-200 to-stone-500 shadow-md border border-stone-600/50 -ml-2"></div><div class="w-6 h-2.5 rounded-full bg-gradient-to-r from-stone-400 via-stone-200 to-stone-500 shadow-md border border-stone-600/50 -ml-2"></div></div>
+
+          <!-- Notebook Project Tabs -->
+          <div id="notebookTabs" class="absolute top-3 right-4 z-30 flex items-center gap-1.5 bg-amber-100/90 backdrop-blur border border-amber-300/80 p-1 rounded-xl shadow-sm hidden">
+            <button onclick="selectNotebookTab('alpha')" id="tabAlpha" class="px-2.5 py-1 rounded-lg text-xs font-semibold bg-amber-800 text-amber-50 shadow-sm transition">Project Alpha</button>
+            <button onclick="selectNotebookTab('research')" id="tabResearch" class="px-2.5 py-1 rounded-lg text-xs font-medium text-amber-900 hover:bg-amber-200/70 transition">UX Research</button>
+            <button onclick="selectNotebookTab('ideas')" id="tabIdeas" class="px-2.5 py-1 rounded-lg text-xs font-medium text-amber-900 hover:bg-amber-200/70 transition">+ New Page</button>
+          </div>
+
+          <!-- INFINITE PAN & ZOOM WORLD LAYER -->
+          <div id="infiniteWorld" class="absolute top-0 left-0 origin-top-left will-change-transform" style="width: 4000px; height: 3000px; transform: translate(-40px, -450px) scale(1);">
+
+            <!-- Subtle Chalk Grid -->
+            <div id="worldGrid" class="absolute inset-0 pointer-events-none opacity-20" style="background-image: radial-gradient(rgba(255,255,255,0.35) 1px, transparent 1px); background-size: 40px 40px;"></div>
+
+            <!-- LAYER 1: Vector Freehand Strokes Canvas (Supports Whole-Stroke Erase & Multi-pass Highlighter) -->
+            <canvas id="freehandCanvas" width="4000" height="3000" class="absolute top-0 left-0 pointer-events-none z-10"></canvas>
+
+            <!-- LAYER 2: Shapes, Clouds, Stickers & Cards Container -->
+            <div id="elementsLayer" class="absolute inset-0 z-20">
+            <div id="el-el-1796367549291-618" onmousedown="startElementDrag(event, 'el-1796367549291-618')" style="left:90px; top:58px; width:480px; height:56px;" class="absolute cursor-move p-2.5 rounded-xl border border-dashed flex items-center border-white/25 bg-white/[0.03] ">
+              
+              <div contenteditable="true" onmousedown="event.stopPropagation()" oninput="updateElementText('el-1796367549291-618', this.innerText)" style="color:#fde047;" class="editable-area w-full leading-snug chalk-text text-xl">LECTURE &amp; SYNC BOARD v2 — Select any shape or cloud for 8-point resize handles</div>
+            </div>
+          
+            <div id="el-el-1796367549291-553" onmousedown="startElementDrag(event, 'el-1796367549291-553')" style="left:95px; top:145px; width:185px; height:68px;" class="absolute cursor-move rounded-2xl p-2.5 transition-shadow  bg-stone-900/90 border-2 border-sky-300/60 text-stone-100 shadow-xl">
+              
+              <div class="flex items-center gap-2.5">
+                <div class="w-9 h-9 rounded-full bg-sky-600 flex items-center justify-center text-xs font-bold text-white shrink-0 shadow">
+                  EV
+                </div>
+                <div class="min-w-0 flex-1">
+                  <div class="text-xs font-bold truncate">Dr. Elena Vance</div>
+                  <div class="text-[10px] text-sky-300 truncate">Product Lead</div>
+                </div>
+              </div>
+              <div class="mt-1.5 pt-1 border-t border-white/10 text-stone-400 flex items-center justify-between text-[9px] font-mono">
+                <span>● ATTENDEE</span>
+                <span>Drop Task</span>
+              </div>
+            </div>
+          
+            <div id="el-el-1796367549291-713" onmousedown="startElementDrag(event, 'el-1796367549291-713')" style="left:95px; top:325px; width:185px; height:68px;" class="absolute cursor-move rounded-2xl p-2.5 transition-shadow  bg-stone-900/90 border-2 border-sky-300/60 text-stone-100 shadow-xl">
+              
+              <div class="flex items-center gap-2.5">
+                <div class="w-9 h-9 rounded-full bg-amber-600 flex items-center justify-center text-xs font-bold text-white shrink-0 shadow">
+                  MC
+                </div>
+                <div class="min-w-0 flex-1">
+                  <div class="text-xs font-bold truncate">Marcus Chen</div>
+                  <div class="text-[10px] text-sky-300 truncate">Systems Architect</div>
+                </div>
+              </div>
+              <div class="mt-1.5 pt-1 border-t border-white/10 text-stone-400 flex items-center justify-between text-[9px] font-mono">
+                <span>● ATTENDEE</span>
+                <span>Drop Task</span>
+              </div>
+            </div>
+          
+            <div id="el-el-1796367549291-673" onmousedown="startElementDrag(event, 'el-1796367549291-673')" style="left:310px; top:140px; width:240px; height:130px;" class="absolute cursor-move flex items-center justify-center ">
+              
+              <svg viewBox="0 0 240 130" class="w-full h-full overflow-visible drop-shadow">
+                <path d="M 14.0 14.0 Q 27.3 1.4, 40.5 14.0 Q 53.8 1.4, 67.0 14.0 Q 80.3 1.4, 93.5 14.0 Q 106.8 1.4, 120.0 14.0 Q 133.3 1.4, 146.5 14.0 Q 159.8 1.4, 173.0 14.0 Q 186.3 1.4, 199.5 14.0 Q 212.8 1.4, 226.0 14.0 Q 238.6 26.8, 226.0 39.5 Q 238.6 52.3, 226.0 65.0 Q 238.6 77.8, 226.0 90.5 Q 238.6 103.3, 226.0 116.0 Q 212.8 128.6, 199.5 116.0 Q 186.3 128.6, 173.0 116.0 Q 159.8 128.6, 146.5 116.0 Q 133.3 128.6, 120.0 116.0 Q 106.8 128.6, 93.5 116.0 Q 80.3 128.6, 67.0 116.0 Q 53.8 128.6, 40.5 116.0 Q 27.3 128.6, 14.0 116.0 Q 1.4 103.3, 14.0 90.5 Q 1.4 77.8, 14.0 65.0 Q 1.4 52.3, 14.0 39.5 Q 1.4 26.8, 14.0 14.0 Z" fill="rgba(125, 211, 252, 0.08)" stroke="#7dd3fc" stroke-width="3" stroke-linejoin="round"></path>
+              </svg>
+              <div contenteditable="true" onmousedown="event.stopPropagation()" oninput="updateElementText('el-1796367549291-673', this.innerText)" style="color:#7dd3fc; z-index: 25;" class="editable-area absolute px-6 text-center leading-tight chalk-text text-lg">Click me to stretch with 8 handles, or try Free-Click Cloud!</div>
+            </div>
+          
+            <div id="el-el-1796367549291-645" onmousedown="startElementDrag(event, 'el-1796367549291-645')" style="left:595px; top:105px; width:175px; height:92px; background:#86efac; border:3px solid #86efac;" class="absolute cursor-move rounded-2xl p-3 flex items-center justify-center shadow-lg ">
+              
+              <div contenteditable="true" onmousedown="event.stopPropagation()" oninput="updateElementText('el-1796367549291-645', this.innerText)" style="color:#111827; z-index: 25;" class="editable-area w-full text-center font-bold leading-snug chalk-text text-lg">1. Meeting Transcribed</div>
+            </div>
+          
+              <div id="el-el-1796367549291-734" onmousedown="startElementDrag(event, 'el-1796367549291-734')" style="left:618px; top:245px; width:130px; height:130px;" class="absolute cursor-move flex items-center justify-center ">
+                
+                <div style="background:#fde047; border:3px solid #fde047;" class="w-[72%] h-[72%] rotate-45 rounded-xl shadow-lg"></div>
+                <div contenteditable="true" onmousedown="event.stopPropagation()" oninput="updateElementText('el-1796367549291-734', this.innerText)" style="color:#111827; z-index: 25;" class="editable-area absolute text-center text-xs font-bold px-3 leading-tight chalk-text text-base">Needs Owner?</div>
+              </div>
+            
+            <div id="el-el-1796367549291-929" onmousedown="startElementDrag(event, 'el-1796367549291-929')" style="left:455px; top:415px; width:175px; height:92px; background:#7dd3fc; border:3px solid #7dd3fc;" class="absolute cursor-move rounded-2xl p-3 flex items-center justify-center shadow-lg ">
+              
+              <div contenteditable="true" onmousedown="event.stopPropagation()" oninput="updateElementText('el-1796367549291-929', this.innerText)" style="color:#111827; z-index: 25;" class="editable-area w-full text-center font-bold leading-snug chalk-text text-lg">Assign &amp; Send .ICS</div>
+            </div>
+          
+              <div id="el-el-1796367549291-265" onmousedown="startElementDrag(event, 'el-1796367549291-265')" style="left:735px; top:410px; width:140px; height:130px;" class="absolute cursor-move flex items-center justify-center ">
+                
+                <svg viewBox="0 0 100 100" preserveAspectRatio="none" class="w-full h-full drop-shadow-lg">
+                  <polygon points="50,4 63,36 97,38 71,60 79,93 50,75 21,93 29,60 3,38 37,36" fill="#fda4af" stroke="#fda4af" stroke-width="3.5" stroke-linejoin="round"></polygon>
+                </svg>
+                <div contenteditable="true" onmousedown="event.stopPropagation()" oninput="updateElementText('el-1796367549291-265', this.innerText)" style="color:#111827; z-index: 25;" class="editable-area absolute text-center text-xs font-bold px-4 leading-tight chalk-text text-sm">Save to Notebook</div>
+              </div>
+            
+            <div id="el-el-1796367549291-515" onmousedown="startElementDrag(event, 'el-1796367549291-515')" style="left:565px; top:88px; width:76px; height:82px;" class="absolute cursor-move select-none flex flex-col items-center justify-center group  p-1 rounded-xl">
+              
+              <span style="font-size:47.12px; line-height:1;" class="drop-shadow-md transform group-hover:scale-105 transition">📌</span>
+              <span class="text-[10px] font-bold px-1.5 py-0.5 rounded bg-black/65 text-white mt-1 truncate max-w-full">Workflow</span>
+            </div>
+          
+            <div id="el-el-1796367599323-209" onmousedown="startElementDrag(event, 'el-1796367599323-209')" style="left: 62px; top: 746px; width: 247px; height: 140px; background: rgb(248, 250, 252); border: 3px solid rgb(248, 250, 252);" class="absolute cursor-move rounded-2xl p-3 flex items-center justify-center shadow-lg ring-2 ring-amber-400/90">
+              
+        <div onmousedown="startElementResize(event, 'el-1796367599323-209', 'nw')" class="resize-handle rh-nw" title="Drag to resize (NW)"></div>
+      
+        <div onmousedown="startElementResize(event, 'el-1796367599323-209', 'n')" class="resize-handle rh-n" title="Drag to resize (N)"></div>
+      
+        <div onmousedown="startElementResize(event, 'el-1796367599323-209', 'ne')" class="resize-handle rh-ne" title="Drag to resize (NE)"></div>
+      
+        <div onmousedown="startElementResize(event, 'el-1796367599323-209', 'e')" class="resize-handle rh-e" title="Drag to resize (E)"></div>
+      
+        <div onmousedown="startElementResize(event, 'el-1796367599323-209', 'se')" class="resize-handle rh-se" title="Drag to resize (SE)"></div>
+      
+        <div onmousedown="startElementResize(event, 'el-1796367599323-209', 's')" class="resize-handle rh-s" title="Drag to resize (S)"></div>
+      
+        <div onmousedown="startElementResize(event, 'el-1796367599323-209', 'sw')" class="resize-handle rh-sw" title="Drag to resize (SW)"></div>
+      
+        <div onmousedown="startElementResize(event, 'el-1796367599323-209', 'w')" class="resize-handle rh-w" title="Drag to resize (W)"></div>
+      
+              <div contenteditable="true" onmousedown="event.stopPropagation()" oninput="updateElementText('el-1796367599323-209', this.innerText)" style="color:#111827; z-index: 25;" class="editable-area w-full text-center font-bold leading-snug chalk-text text-lg">Workflow&nbsp;</div>
+            </div>
+          </div>
+
+            <!-- LAYER 3: Smart Snap & Bendable SVG Connector Arrows + Live Polygon Cloud Draft -->
+            <svg id="connectorsSvg" width="4000" height="3000" class="absolute top-0 left-0 w-full h-full z-30 pointer-events-none overflow-visible">
+              <defs>
+                <marker id="arrow-chalk-white" viewBox="0 0 12 12" refX="9" refY="6" markerWidth="8" markerHeight="8" orient="auto-start-reverse">
+                  <path d="M 1 2 L 10 6 L 1 10 z" fill="#f8fafc"></path>
+                </marker>
+                <marker id="arrow-chalk-yellow" viewBox="0 0 12 12" refX="9" refY="6" markerWidth="8" markerHeight="8" orient="auto-start-reverse">
+                  <path d="M 1 2 L 10 6 L 1 10 z" fill="#fde047"></path>
+                </marker>
+                <marker id="arrow-chalk-blue" viewBox="0 0 12 12" refX="9" refY="6" markerWidth="8" markerHeight="8" orient="auto-start-reverse">
+                  <path d="M 1 2 L 10 6 L 1 10 z" fill="#7dd3fc"></path>
+                </marker>
+                <marker id="arrow-chalk-pink" viewBox="0 0 12 12" refX="9" refY="6" markerWidth="8" markerHeight="8" orient="auto-start-reverse">
+                  <path d="M 1 2 L 10 6 L 1 10 z" fill="#fda4af"></path>
+                </marker>
+                <marker id="arrow-chalk-green" viewBox="0 0 12 12" refX="9" refY="6" markerWidth="8" markerHeight="8" orient="auto-start-reverse">
+                  <path d="M 1 2 L 10 6 L 1 10 z" fill="#86efac"></path>
+                </marker>
+                <marker id="arrow-ink-dark" viewBox="0 0 12 12" refX="9" refY="6" markerWidth="8" markerHeight="8" orient="auto-start-reverse">
+                  <path d="M 1 2 L 10 6 L 1 10 z" fill="#1e293b"></path>
+                </marker>
+              </defs>
+              <g id="connectorsGroup">
+          <g class="pointer-events-auto group">
+            <path d="M 682.6635220125786 203 Q 682.7798742138365 240 682.7767295597484 239" fill="none" stroke="#86efac" stroke-width="3" stroke-linecap="round" marker-end="url(#arrow-chalk-green)"></path>
+            <circle cx="682.75" cy="230.5" r="7" fill="#1b2a24" stroke="#86efac" stroke-width="2.5" class="cursor-grab opacity-75 hover:opacity-100 hover:scale-125 transition-transform" onmousedown="startBendDrag(event, 'conn-1')">
+              <title>Drag to bend or curve workflow arrow</title>
+            </circle>
+          </g>
+        
+          <g class="pointer-events-auto group">
+            <path d="M 612 350.812351543943 Q 568.1229281767955 361.0938242280285 562.7541436464088 409" fill="none" stroke="#7dd3fc" stroke-width="3" stroke-linecap="round" marker-end="url(#arrow-chalk-blue)"></path>
+            <circle cx="577.75" cy="370.5" r="7" fill="#1b2a24" stroke="#7dd3fc" stroke-width="2.5" class="cursor-grab opacity-75 hover:opacity-100 hover:scale-125 transition-transform" onmousedown="startBendDrag(event, 'conn-2')">
+              <title>Drag to bend or curve workflow arrow</title>
+            </circle>
+          </g>
+        
+          <g class="pointer-events-auto group">
+            <path d="M 754 357.4504950495049 Q 796.1461538461538 374.2747524752475 789.7076923076924 404" fill="none" stroke="#fda4af" stroke-width="3" stroke-linecap="round" marker-end="url(#arrow-chalk-pink)"></path>
+            <circle cx="784" cy="377.5" r="7" fill="#1b2a24" stroke="#fda4af" stroke-width="2.5" class="cursor-grab opacity-75 hover:opacity-100 hover:scale-125 transition-transform" onmousedown="startBendDrag(event, 'conn-3')">
+              <title>Drag to bend or curve workflow arrow</title>
+            </circle>
+          </g>
+        </g>
+              <g id="tempConnectorGroup"></g>
+            </svg>
+          </div>
+
+          <!-- TOP-LEFT FLOATING BOARD HINT PILL -->
+          <div class="absolute top-3 left-3 z-30 flex items-center gap-2 pointer-events-none max-w-[85%]">
+            <div id="boardBadge" class="px-3 py-1.5 rounded-xl bg-black/50 backdrop-blur-md border border-white/10 text-[11px] text-stone-200 flex items-center gap-2 shadow-lg truncate">
+              <span class="font-semibold text-amber-300 truncate" id="activeToolLabel">Tool: Move &amp; 8-Point Resize</span>
+              <span class="text-white/30 hidden sm:inline">•</span>
+              <span class="text-stone-300 hidden md:inline truncate" id="activeToolHint">Click any shape/cloud/sticker to show 8 resize handles</span>
+            </div>
+          </div>
+
+          <!-- BOTTOM-LEFT COMPACT ZOOM CONTROLS (Positioned above dock so never colliding) -->
+          <div class="hidden sm:flex absolute bottom-20 left-3 z-30 items-center gap-1 bg-stone-950/80 backdrop-blur-md border border-white/15 p-1 rounded-xl shadow-lg text-stone-200">
+            <button onclick="zoomBoard(-0.15)" class="w-6 h-6 rounded-lg hover:bg-white/10 flex items-center justify-center text-xs font-bold transition" title="Zoom Out">−</button>
+            <span id="zoomPercent" class="text-[11px] font-mono px-1 min-w-[40px] text-center">100%</span>
+            <button onclick="zoomBoard(0.15)" class="w-6 h-6 rounded-lg hover:bg-white/10 flex items-center justify-center text-xs font-bold transition" title="Zoom In">+</button>
+            <button onclick="resetViewport()" class="px-1.5 py-0.5 rounded-lg hover:bg-white/10 text-[10px] font-medium transition" title="Center Board">Center</button>
+          </div>
+
+          <!-- BOTTOM-CENTER FLOATING WOODEN CHALK TRAY / DESK TOOLBAR (Responsive & Unclipped inside Frame) -->
+          <div id="floatingToolbar" class="absolute bottom-3 left-3 right-3 mx-auto w-fit max-w-full z-30 px-2.5 py-1.5 rounded-2xl flex flex-wrap items-center justify-center gap-1 chalk-tray">
+
+            <!-- Select / Move / 8-Point Resize Tool -->
+            <button data-tool="select" onclick="setTool('select')" class="tool-btn px-2 py-1.5 rounded-xl hover:bg-white/10 transition flex flex-col items-center gap-0.5 shrink-0 text-stone-200 active bg-white/20 ring-1 ring-amber-300/70 text-amber-200" title="Select, Move, 8-Point Resize &amp; Bend Arrows (V)">
+              <svg class="w-4 h-4" fill="none" stroke="currentColor" stroke-width="2" viewBox="0 0 24 24">
+                <path stroke-linecap="round" stroke-linejoin="round" d="M15.042 21.672L13.684 16.6m0 0l-2.51 2.225.569-9.47 5.227 7.917-3.286-.672zM12 2.25V4.5m5.834.166l-1.591 1.591M20.25 10.5H18M7.757 14.743l-1.59 1.59M6 10.5H3.75m4.007-4.243l-1.59-1.59"></path>
+              </svg>
+              <span class="text-[9px] font-medium">Move</span>
+            </button>
+
+            <!-- Hand Pan Tool -->
+            <button data-tool="pan" onclick="setTool('pan')" class="tool-btn px-2 py-1.5 rounded-xl hover:bg-white/10 transition flex flex-col items-center gap-0.5 shrink-0 text-stone-200" title="Pan Infinite Board (H)">
+              <svg class="w-4 h-4" fill="none" stroke="currentColor" stroke-width="2" viewBox="0 0 24 24">
+                <path stroke-linecap="round" stroke-linejoin="round" d="M10.05 4.575a1.575 1.575 0 10-3.15 0v3m3.15-3v-1.5a1.575 1.575 0 013.15 0v1.5m-3.15 0l.075 5.925m3.075.75V4.575m0 0a1.575 1.575 0 013.15 0V15M6.9 7.575a1.575 1.575 0 10-3.15 0v8.175a6.75 6.75 0 006.75 6.75h2.018a5.25 5.25 0 003.712-1.538l1.732-1.732a5.25 5.25 0 001.538-3.712l.003-2.024a.668.668 0 01.198-.471 1.575 1.575 0 10-2.228-2.228 3.818 3.818 0 00-1.12 2.687M6.9 7.575V12m6.27 4.318A4.49 4.49 0 0116.35 15"></path>
+              </svg>
+              <span class="text-[9px] font-medium">Pan</span>
+            </button>
+
+            <div class="h-6 w-px bg-white/15 mx-0.5 shrink-0"></div>
+
+            <!-- Chalk / Ink Pen Tool -->
+            <button data-tool="chalk" onclick="setTool('chalk')" class="tool-btn px-2 py-1.5 rounded-xl bg-white/15 transition flex flex-col items-center gap-0.5 shrink-0" title="Chalk / Ink Pen (P)">
+              <svg class="w-4 h-4" fill="none" stroke="currentColor" stroke-width="2" viewBox="0 0 24 24">
+                <path stroke-linecap="round" stroke-linejoin="round" d="M16.862 4.487l1.687-1.688a1.875 1.875 0 112.652 2.652L6.832 19.82a4.5 4.5 0 01-1.897 1.13l-2.685.8.8-2.685a4.5 4.5 0 011.13-1.897L16.863 4.487z"></path>
+              </svg>
+              <span class="text-[9px] font-medium" id="penToolLabel">Chalk</span>
+            </button>
+
+            <!-- CHALKBOARD ONLY: Chalk Underline Accent Tool -->
+            <button id="btnToolUnderline" data-tool="underline" onclick="setTool('underline')" class="tool-btn px-2 py-1.5 rounded-xl hover:bg-white/10 transition flex flex-col items-center gap-0.5 shrink-0 text-stone-200" title="Chalk Emphasis Underline (Hold Shift for straight rule)">
+              <svg class="w-4 h-4" fill="none" stroke="currentColor" stroke-width="2.2" viewBox="0 0 24 24">
+                <path stroke-linecap="round" stroke-linejoin="round" d="M7 4v7a5 5 0 0010 0V4M4 20h16"></path>
+              </svg>
+              <span class="text-[9px] font-medium">Underline</span>
+            </button>
+
+            <!-- NOTEBOOK ONLY: Translucent Multi-Pass Highlighter Tool -->
+            <button id="btnToolHighlighter" data-tool="highlighter" onclick="setTool('highlighter')" class="hidden tool-btn px-2 py-1.5 rounded-xl hover:bg-black/5 transition flex flex-col items-center gap-0.5 shrink-0 text-stone-800" title="Notebook Highlighter (Layer strokes to darken • Hold Shift for straight vertical/horizontal)">
+              <svg class="w-4 h-4" fill="none" stroke="currentColor" stroke-width="2" viewBox="0 0 24 24">
+                <path stroke-linecap="round" stroke-linejoin="round" d="M9.53 16.122a3 3 0 00-5.78 1.128 2.25 2.25 0 01-2.4 2.245 4.5 4.5 0 008.4-2.245c0-.399-.078-.78-.22-1.128zm0 0a15.998 15.998 0 003.388-1.62m-5.043-.025a15.994 15.994 0 011.622-3.395m3.42 3.42a15.995 15.995 0 004.764-4.648l3.876-5.814a1.151 1.151 0 00-1.597-1.597L14.146 6.32a15.996 15.996 0 00-4.649 4.763m3.42 3.42a6.776 6.776 0 00-3.42-3.42"></path>
+              </svg>
+              <span class="text-[9px] font-medium">Highlight</span>
+            </button>
+
+            <!-- Smart Snap & Bendable Arrow Tool -->
+            <button data-tool="arrow" onclick="setTool('arrow')" class="tool-btn px-2 py-1.5 rounded-xl hover:bg-white/10 transition flex flex-col items-center gap-0.5 shrink-0 text-stone-200" title="Draw Smart Snap &amp; Bendable Workflow Arrow (A)">
+              <svg class="w-4 h-4" fill="none" stroke="currentColor" stroke-width="2" viewBox="0 0 24 24">
+                <path stroke-linecap="round" stroke-linejoin="round" d="M17.25 8.25L21 12m0 0l-3.75 3.75M21 12H3"></path>
+              </svg>
+              <span class="text-[9px] font-medium">Arrow</span>
+            </button>
+
+            <!-- Dual Cloud Callout Tool (Free-Click Polygon vs Box Stretch) -->
+            <button data-tool="cloud" onclick="toggleCloudPopover()" class="tool-btn px-2 py-1.5 rounded-xl hover:bg-white/10 transition flex flex-col items-center gap-0.5 shrink-0 text-stone-200" title="Dual Cloud Tools (Point-by-Point Scalloped or Drag Box)">
+              <svg class="w-4 h-4" fill="none" stroke="currentColor" stroke-width="2" viewBox="0 0 24 24">
+                <path stroke-linecap="round" stroke-linejoin="round" d="M2.25 15a4.5 4.5 0 004.5 4.5H18a3.75 3.75 0 001.332-7.257 3 3 0 00-3.758-3.848 5.25 5.25 0 00-10.233 2.33A4.502 4.502 0 002.25 15z"></path>
+              </svg>
+              <span class="text-[9px] font-medium">Clouds</span>
+            </button>
+
+            <!-- Shapes Tool with Fill/Translucent Popover -->
+            <button data-tool="shape" onclick="toggleShapePopover()" class="tool-btn px-2 py-1.5 rounded-xl hover:bg-white/10 transition flex flex-col items-center gap-0.5 shrink-0 text-stone-200" title="Workflow Shapes (Filled or Translucent)">
+              <svg class="w-4 h-4" fill="none" stroke="currentColor" stroke-width="2" viewBox="0 0 24 24">
+                <path stroke-linecap="round" stroke-linejoin="round" d="M5.25 7.5A2.25 2.25 0 017.5 5.25h9a2.25 2.25 0 012.25 2.25v9a2.25 2.25 0 01-2.25 2.25h-9a2.25 2.25 0 01-2.25-2.25v-9z"></path>
+              </svg>
+              <span class="text-[9px] font-medium">Shapes</span>
+            </button>
+
+            <!-- Stickers Tool -->
+            <button data-tool="sticker" onclick="toggleStickerPopover()" class="tool-btn px-2 py-1.5 rounded-xl hover:bg-white/10 transition flex flex-col items-center gap-0.5 shrink-0 text-stone-200" title="Resizable Stickers &amp; Pins">
+              <svg class="w-4 h-4" fill="none" stroke="currentColor" stroke-width="2" viewBox="0 0 24 24">
+                <path stroke-linecap="round" stroke-linejoin="round" d="M11.48 3.499a.562.562 0 011.04 0l2.125 5.111a.563.563 0 00.475.345l5.518.442c.499.04.701.663.321.988l-4.204 3.602a.563.563 0 00-.182.557l1.285 5.385a.562.562 0 01-.84.61l-4.725-2.885a.563.563 0 00-.586 0L6.982 20.54a.562.562 0 01-.84-.61l1.285-5.386a.562.562 0 00-.182-.557l-4.204-3.602a.563.563 0 01.321-.988l5.518-.442a.563.563 0 00.475-.345L11.48 3.5z"></path>
+              </svg>
+              <span class="text-[9px] font-medium">Stickers</span>
+            </button>
+
+            <!-- Text Note Tool -->
+            <button data-tool="text" onclick="addTextNoteAtCenter()" class="tool-btn px-2 py-1.5 rounded-xl hover:bg-white/10 transition flex flex-col items-center gap-0.5 shrink-0 text-stone-200" title="Add Resizable Handwritten Note">
+              <svg class="w-4 h-4" fill="none" stroke="currentColor" stroke-width="2" viewBox="0 0 24 24">
+                <path stroke-linecap="round" stroke-linejoin="round" d="M7.5 8.25h9m-9 3H12m-9.75 1.51c0 1.6 1.123 2.994 2.707 3.227 1.129.166 2.27.293 3.423.379.35.026.67.21.865.501L12 21l2.755-4.133a1.14 1.14 0 01.865-.501 48.172 48.172 0 003.423-.379c1.584-.233 2.707-1.626 2.707-3.228V6.741c0-1.602-1.123-2.995-2.707-3.228A48.394 48.394 0 0012 3c-2.392 0-4.744.175-7.043.513C3.373 3.746 2.25 5.14 2.25 6.741v6.018z"></path>
+              </svg>
+              <span class="text-[9px] font-medium">Note</span>
+            </button>
+
+            <!-- 4-Mode Felt Eraser Tool -->
+            <button data-tool="eraser" onclick="toggleEraserPopover()" class="tool-btn px-2 py-1.5 rounded-xl hover:bg-white/10 transition flex flex-col items-center gap-0.5 shrink-0 text-stone-200" title="4-Mode Eraser (3 Line Weights + Whole-Stroke Delete)">
+              <svg class="w-4 h-4" fill="none" stroke="currentColor" stroke-width="2" viewBox="0 0 24 24">
+                <path stroke-linecap="round" stroke-linejoin="round" d="M12 9.75L14.25 12m0 0l2.25 2.25M14.25 12l2.25-2.25M14.25 12L12 14.25m-2.58 4.92l-6.375-6.375a1.125 1.125 0 010-1.59L9.42 4.83c.211-.211.498-.33.796-.33H19.5a2.25 2.25 0 012.25 2.25v10.5a2.25 2.25 0 01-2.25 2.25h-9.284c-.298 0-.585-.119-.796-.33z"></path>
+              </svg>
+              <span class="text-[9px] font-medium" id="eraserToolLabel">Eraser</span>
+            </button>
+
+            <div class="h-6 w-px bg-white/15 mx-0.5 shrink-0"></div>
+
+            <!-- Dynamic Chalk / Ink / Fluorescent Highlighter Swatch Palette -->
+            <div id="chalkPalette" class="flex items-center gap-1.5 px-1 shrink-0">
+          <button onclick="selectColor('#f8fafc', 'Lecture White')" class="chalk-stick w-6 h-3 rounded-full cursor-pointer active" style="background-color: #f8fafc;" title="Lecture White"></button>
+        
+          <button onclick="selectColor('#fde047', 'Pastel Yellow')" class="chalk-stick w-6 h-3 rounded-full cursor-pointer " style="background-color: #fde047;" title="Pastel Yellow"></button>
+        
+          <button onclick="selectColor('#7dd3fc', 'Sky Blue')" class="chalk-stick w-6 h-3 rounded-full cursor-pointer " style="background-color: #7dd3fc;" title="Sky Blue"></button>
+        
+          <button onclick="selectColor('#fda4af', 'Coral Pink')" class="chalk-stick w-6 h-3 rounded-full cursor-pointer " style="background-color: #fda4af;" title="Coral Pink"></button>
+        
+          <button onclick="selectColor('#86efac', 'Mint Green')" class="chalk-stick w-6 h-3 rounded-full cursor-pointer " style="background-color: #86efac;" title="Mint Green"></button>
+        
+          <button onclick="selectColor('#d8b4fe', 'Soft Lavender')" class="chalk-stick w-6 h-3 rounded-full cursor-pointer " style="background-color: #d8b4fe;" title="Soft Lavender"></button>
+        </div>
+          </div>
+
+          <!-- POPOVER 1: 4-MODE ERASER (3 LINE WEIGHTS + WHOLE-STROKE OBJECT ERASER) -->
+          <div id="eraserPopover" class="absolute bottom-20 left-1/2 -translate-x-1/2 z-40 bg-stone-900/95 backdrop-blur-xl border border-stone-700 p-3.5 rounded-2xl shadow-2xl w-80 text-stone-100 hidden">
+            <div class="flex items-center justify-between mb-2.5">
+              <span class="text-xs font-semibold text-stone-200">Eraser Precision &amp; Whole-Stroke Mode</span>
+              <button onclick="closePopovers()" class="text-stone-400 hover:text-white text-xs">✕</button>
+            </div>
+            <div class="grid grid-cols-4 gap-1.5">
+              <button id="er-fine" onclick="selectEraserMode('fine')" class="eraser-opt flex flex-col items-center gap-1.5 p-2 rounded-xl bg-stone-800 hover:bg-stone-700 border border-stone-700 transition">
+                <span class="w-2 h-2 rounded-full bg-rose-300 my-1.5"></span>
+                <span class="text-[10px] font-medium">Fine (8px)</span>
+              </button>
+              <button id="er-medium" onclick="selectEraserMode('medium')" class="eraser-opt flex flex-col items-center gap-1.5 p-2 rounded-xl bg-emerald-600/30 border border-emerald-400 text-emerald-200 transition">
+                <span class="w-4 h-4 rounded-full bg-rose-300 my-0.5"></span>
+                <span class="text-[10px] font-medium">Med (22px)</span>
+              </button>
+              <button id="er-broad" onclick="selectEraserMode('broad')" class="eraser-opt flex flex-col items-center gap-1.5 p-2 rounded-xl bg-stone-800 hover:bg-stone-700 border border-stone-700 transition">
+                <span class="w-5 h-5 rounded-full bg-rose-300"></span>
+                <span class="text-[10px] font-medium">Wide (46px)</span>
+              </button>
+              <button id="er-stroke" onclick="selectEraserMode('stroke')" class="eraser-opt flex flex-col items-center gap-1 p-2 rounded-xl bg-stone-800 hover:bg-stone-700 border border-stone-700 transition" title="Touch any drawn line to delete the entire stroke instantly">
+                <span class="text-base leading-none text-amber-300">⚡</span>
+                <span class="text-[10px] font-semibold text-amber-200 leading-tight text-center">Full Line</span>
+              </button>
+            </div>
+            <p class="text-[10px] text-stone-400 mt-2 leading-snug">
+              <strong class="text-amber-300">Full Line Mode:</strong> Click or swipe over any freehand line to erase the entire stroke at once without touching text boxes or shapes.
+            </p>
+          </div>
+
+          <!-- POPOVER 2: DUAL CLOUD BUILDER (FREE-CLICK SCALLOPED vs DRAG BOX CLOUD) -->
+          <div id="cloudPopover" class="hidden absolute bottom-20 left-1/2 -translate-x-1/2 z-40 bg-stone-900/95 backdrop-blur-xl border border-stone-700 p-3.5 rounded-2xl shadow-2xl w-80 text-stone-100">
+            <div class="flex items-center justify-between mb-2.5">
+              <span class="text-xs font-semibold text-stone-200">Dual Cloud Callout Tools</span>
+              <button onclick="closePopovers()" class="text-stone-400 hover:text-white text-xs">✕</button>
+            </div>
+            <div class="grid grid-cols-2 gap-2">
+              <button onclick="activateCloudTool('cloud-poly')" class="flex flex-col items-start gap-1 p-2.5 rounded-xl bg-stone-800/90 hover:bg-stone-700 border border-stone-700 hover:border-sky-400 text-left transition">
+                <div class="flex items-center gap-1.5 text-sky-300 font-semibold text-xs">
+                  <span>☁️</span>
+                  <span>Free-Click Cloud</span>
+                </div>
+                <p class="text-[10px] text-stone-400 leading-snug">Click point-by-point to trace scalloped arcs. Double-click or click near start to close.</p>
+              </button>
+
+              <button onclick="activateCloudTool('cloud-box')" class="flex flex-col items-start gap-1 p-2.5 rounded-xl bg-stone-800/90 hover:bg-stone-700 border border-stone-700 hover:border-amber-400 text-left transition">
+                <div class="flex items-center gap-1.5 text-amber-300 font-semibold text-xs">
+                  <span>🔲</span>
+                  <span>Drag Box Cloud</span>
+                </div>
+                <p class="text-[10px] text-stone-400 leading-snug">Click &amp; hold to drag a rectangular cloud with 8-point stretch handles.</p>
+              </button>
+            </div>
+          </div>
+
+          <!-- POPOVER 3: SHAPES & FILL POPOVER MENU -->
+          <div id="shapePopover" class="absolute bottom-20 left-1/2 -translate-x-1/2 z-40 bg-stone-900/95 backdrop-blur-xl border border-stone-700 p-3.5 rounded-2xl shadow-2xl w-72 text-stone-100 hidden">
+            <div class="flex items-center justify-between mb-2.5">
+              <span class="text-xs font-semibold text-stone-200">Workflow Shape Builder</span>
+              <button onclick="closePopovers()" class="text-stone-400 hover:text-white text-xs">✕</button>
+            </div>
+
+            <div class="grid grid-cols-2 gap-1.5 bg-stone-950 p-1 rounded-xl border border-stone-800 mb-3">
+              <button id="btnShapeFilled" onclick="setShapeFillMode(true)" class="py-1.5 px-2 rounded-lg text-xs font-medium bg-emerald-600 text-white shadow transition">
+                Filled (Text on Top)
+              </button>
+              <button id="btnShapeTranslucent" onclick="setShapeFillMode(false)" class="py-1.5 px-2 rounded-lg text-xs font-medium text-stone-400 hover:text-stone-200 transition">
+                Translucent
+              </button>
+            </div>
+
+            <div class="grid grid-cols-4 gap-2">
+              <button onclick="spawnWorkflowShape('rect')" class="flex flex-col items-center gap-1 p-2 rounded-xl bg-stone-800/80 hover:bg-stone-700 border border-stone-700 transition">
+                <div class="w-6 h-4 rounded border-2 border-amber-300 bg-amber-300/30"></div>
+                <span class="text-[10px]">Box</span>
+              </button>
+              <button onclick="spawnWorkflowShape('circle')" class="flex flex-col items-center gap-1 p-2 rounded-xl bg-stone-800/80 hover:bg-stone-700 border border-stone-700 transition">
+                <div class="w-5 h-5 rounded-full border-2 border-sky-300 bg-sky-300/30"></div>
+                <span class="text-[10px]">Circle</span>
+              </button>
+              <button onclick="spawnWorkflowShape('diamond')" class="flex flex-col items-center gap-1 p-2 rounded-xl bg-stone-800/80 hover:bg-stone-700 border border-stone-700 transition">
+                <div class="w-4 h-4 rotate-45 border-2 border-rose-300 bg-rose-300/30 mt-0.5"></div>
+                <span class="text-[10px] mt-0.5">Split</span>
+              </button>
+              <button onclick="spawnWorkflowShape('star')" class="flex flex-col items-center gap-1 p-2 rounded-xl bg-stone-800/80 hover:bg-stone-700 border border-stone-700 transition">
+                <span class="text-base leading-none text-yellow-300">★</span>
+                <span class="text-[10px]">Star</span>
+              </button>
+            </div>
+          </div>
+
+          <!-- POPOVER 4: STICKERS POPOVER MENU -->
+          <div id="stickerPopover" class="absolute bottom-20 left-1/2 -translate-x-1/2 z-40 bg-stone-900/95 backdrop-blur-xl border border-stone-700 p-3.5 rounded-2xl shadow-2xl w-64 text-stone-100 hidden">
+            <div class="flex items-center justify-between mb-2">
+              <span class="text-xs font-semibold text-stone-200">Resizable Stickers &amp; Pins</span>
+              <button onclick="closePopovers()" class="text-stone-400 hover:text-white text-xs">✕</button>
+            </div>
+            <div class="grid grid-cols-4 gap-2 text-xl">
+              <button onclick="spawnSticker('📌', 'Pinned')" class="p-2 rounded-xl bg-stone-800 hover:bg-stone-700 transition">📌</button>
+              <button onclick="spawnSticker('✅', 'Approved')" class="p-2 rounded-xl bg-stone-800 hover:bg-stone-700 transition">✅</button>
+              <button onclick="spawnSticker('🔥', 'Urgent')" class="p-2 rounded-xl bg-stone-800 hover:bg-stone-700 transition">🔥</button>
+              <button onclick="spawnSticker('⭐', 'Milestone')" class="p-2 rounded-xl bg-stone-800 hover:bg-stone-700 transition">⭐</button>
+              <button onclick="spawnSticker('⚠️', 'Blocker')" class="p-2 rounded-xl bg-stone-800 hover:bg-stone-700 transition">⚠️</button>
+              <button onclick="spawnSticker('💡', 'Idea')" class="p-2 rounded-xl bg-stone-800 hover:bg-stone-700 transition">💡</button>
+              <button onclick="spawnSticker('🎯', 'Goal')" class="p-2 rounded-xl bg-stone-800 hover:bg-stone-700 transition">🎯</button>
+              <button onclick="spawnSticker('📅', 'Scheduled')" class="p-2 rounded-xl bg-stone-800 hover:bg-stone-700 transition">📅</button>
+            </div>
+          </div>
+
+        </div>
+      </div>
+    </main>
+
+    <!-- RIGHT SIDEBAR: TRANSCRIBED KEY TAKEAWAYS & DELIVERABLES -->
+    <aside id="rightSidebar" class="w-64 bg-[#191b1e] border-l border-stone-800/90 flex flex-col z-30 shrink-0 transition-all duration-300">
+      <div class="p-3 border-b border-stone-800 flex items-center justify-between">
+        <div>
+          <div class="flex items-center gap-1.5">
+            <span class="w-2 h-2 rounded-full bg-amber-400 animate-ping"></span>
+            <h2 class="text-xs font-semibold uppercase tracking-wider text-stone-200">AI Takeaways</h2>
+          </div>
+          <p class="text-[11px] text-stone-400 mt-0.5">Live Note-Taker Deliverables</p>
+        </div>
+        <button onclick="simulateLiveTakeaway()" class="px-2 py-1 rounded-lg bg-amber-500/20 hover:bg-amber-500/30 text-amber-300 border border-amber-500/40 text-[11px] font-medium transition">
+          + AI Note
+        </button>
+      </div>
+
+      <div id="takeawaysList" class="flex-1 overflow-y-auto thin-scroll p-3 space-y-2">
+        <div draggable="true" ondragstart="handleSidebarDragStart(event, 'deliverable', 'tk-1')" class="p-2.5 rounded-xl bg-stone-900/95 hover:bg-stone-800 border border-amber-500/30 hover:border-amber-400 cursor-grab active:cursor-grabbing transition shadow-sm group">
+          <div class="flex items-center justify-between gap-1 mb-1">
+            <span class="text-[9px] font-semibold uppercase tracking-wider px-1.5 py-0.5 rounded bg-rose-500/20 text-rose-300 border border-rose-500/30">
+              Deliverable • High
+            </span>
+            <span class="text-[10px] text-stone-500 font-mono">Drag →</span>
+          </div>
+          <p class="text-xs font-medium text-stone-100 leading-snug group-hover:text-amber-200 transition">Finalize OAuth2 &amp; Calendar Sync Webhook</p>
+        </div>
+      
+        <div draggable="true" ondragstart="handleSidebarDragStart(event, 'deliverable', 'tk-2')" class="p-2.5 rounded-xl bg-stone-900/95 hover:bg-stone-800 border border-amber-500/30 hover:border-amber-400 cursor-grab active:cursor-grabbing transition shadow-sm group">
+          <div class="flex items-center justify-between gap-1 mb-1">
+            <span class="text-[9px] font-semibold uppercase tracking-wider px-1.5 py-0.5 rounded bg-amber-500/20 text-amber-300 border border-amber-500/30">
+              Action Item • Medium
+            </span>
+            <span class="text-[10px] text-stone-500 font-mono">Drag →</span>
+          </div>
+          <p class="text-xs font-medium text-stone-100 leading-snug group-hover:text-amber-200 transition">Audit Chalkboard Touch Latency on iPad</p>
+        </div>
+      
+        <div draggable="true" ondragstart="handleSidebarDragStart(event, 'deliverable', 'tk-3')" class="p-2.5 rounded-xl bg-stone-900/95 hover:bg-stone-800 border border-amber-500/30 hover:border-amber-400 cursor-grab active:cursor-grabbing transition shadow-sm group">
+          <div class="flex items-center justify-between gap-1 mb-1">
+            <span class="text-[9px] font-semibold uppercase tracking-wider px-1.5 py-0.5 rounded bg-rose-500/20 text-rose-300 border border-rose-500/30">
+              Deliverable • High
+            </span>
+            <span class="text-[10px] text-stone-500 font-mono">Drag →</span>
+          </div>
+          <p class="text-xs font-medium text-stone-100 leading-snug group-hover:text-amber-200 transition">Publish Q4 Workflow Template Library</p>
+        </div>
+      
+        <div draggable="true" ondragstart="handleSidebarDragStart(event, 'deliverable', 'tk-4')" class="p-2.5 rounded-xl bg-stone-900/95 hover:bg-stone-800 border border-amber-500/30 hover:border-amber-400 cursor-grab active:cursor-grabbing transition shadow-sm group">
+          <div class="flex items-center justify-between gap-1 mb-1">
+            <span class="text-[9px] font-semibold uppercase tracking-wider px-1.5 py-0.5 rounded bg-amber-500/20 text-amber-300 border border-amber-500/30">
+              Follow-Up • Normal
+            </span>
+            <span class="text-[10px] text-stone-500 font-mono">Drag →</span>
+          </div>
+          <p class="text-xs font-medium text-stone-100 leading-snug group-hover:text-amber-200 transition">Review Admin vs. Personal Notebook Permissions</p>
+        </div>
+      </div>
+
+      <div class="p-3 border-t border-stone-800 bg-stone-950/60">
+        <div class="flex items-center justify-between mb-1.5">
+          <span class="text-[11px] font-semibold uppercase tracking-wider text-stone-400">Calendar Invites</span>
+          <span id="assignedCountBadge" class="text-[10px] font-mono bg-emerald-950 text-emerald-300 border border-emerald-700/50 px-1.5 py-0.5 rounded">0 Sent</span>
+        </div>
+        <div id="assignedLogList" class="space-y-1.5 max-h-24 overflow-y-auto thin-scroll text-[11px] text-stone-400">
+          <p class="italic text-stone-500">Drag a deliverable onto an attendee on the board to schedule an invite.</p>
+        </div>
+      </div>
+    </aside>
+  </div>
+
+  <!-- TASK ASSIGNMENT & CALENDAR INVITE MODAL -->
+  <div id="assignModal" class="fixed inset-0 z-50 bg-black/70 backdrop-blur-sm flex items-center justify-center p-4 hidden">
+    <div class="bg-[#1e2024] border border-stone-700 rounded-2xl max-w-md w-full p-5 shadow-2xl text-stone-100">
+      <div class="flex items-start justify-between border-b border-stone-800 pb-3.5">
+        <div class="flex items-center gap-2.5">
+          <div class="w-9 h-9 rounded-xl bg-amber-500/20 border border-amber-400/40 flex items-center justify-center text-amber-300 text-lg">
+            📅
+          </div>
+          <div>
+            <h3 class="text-sm font-bold text-white">Assign Deliverable &amp; Schedule Invite</h3>
+            <p class="text-xs text-stone-400">Proximity match detected on board</p>
+          </div>
+        </div>
+        <button onclick="closeAssignmentModal()" class="text-stone-400 hover:text-white text-sm p-1">✕</button>
+      </div>
+
+      <div class="py-4 space-y-3.5">
+        <div class="p-3 rounded-xl bg-stone-900/90 border border-stone-800 space-y-2">
+          <div class="flex items-center justify-between text-xs">
+            <span class="text-stone-400">Assigned Owner:</span>
+            <span id="modalAssigneeName" class="font-semibold text-emerald-300">Marcus Chen</span>
+          </div>
+          <div class="text-xs">
+            <span class="text-stone-400 block mb-1">Deliverable Action Item:</span>
+            <div id="modalDeliverableTitle" class="font-medium text-amber-200 bg-amber-950/30 border border-amber-700/30 px-2.5 py-1.5 rounded-lg"></div>
+          </div>
+        </div>
+
+        <div class="grid grid-cols-2 gap-3">
+          <div>
+            <label class="block text-[11px] font-medium text-stone-300 mb-1">Due Date</label>
+            <input id="modalDueDate" type="date" class="w-full bg-stone-900 border border-stone-700 rounded-xl px-3 py-2 text-xs text-stone-100 focus:outline-none focus:border-amber-400">
+          </div>
+          <div>
+            <label class="block text-[11px] font-medium text-stone-300 mb-1">Reminder / Time</label>
+            <input id="modalDueTime" type="time" value="14:00" class="w-full bg-stone-900 border border-stone-700 rounded-xl px-3 py-2 text-xs text-stone-100 focus:outline-none focus:border-amber-400">
+          </div>
+        </div>
+
+        <div>
+          <label class="block text-[11px] font-medium text-stone-300 mb-1">Follow-up Context / Calendar Note</label>
+          <textarea id="modalNotes" rows="2" placeholder="Add acceptance criteria or meeting link notes..." class="w-full bg-stone-900 border border-stone-700 rounded-xl px-3 py-2 text-xs text-stone-100 placeholder-stone-500 focus:outline-none focus:border-amber-400 editable-area"></textarea>
+        </div>
+
+        <label class="flex items-center gap-2.5 p-2.5 rounded-xl bg-emerald-950/30 border border-emerald-800/40 cursor-pointer">
+          <input id="modalSendCalendar" type="checkbox" checked="" class="rounded text-emerald-500 focus:ring-0 bg-stone-900 border-stone-700">
+          <div class="text-xs">
+            <span class="font-medium text-emerald-200 block">Send Email Calendar Invite (.ics)</span>
+            <span class="text-[11px] text-emerald-400/80" id="modalEmailPreview">Dispatches calendar invite</span>
+          </div>
+        </label>
+      </div>
+
+      <div class="flex items-center justify-end gap-2 pt-2 border-t border-stone-800">
+        <button onclick="closeAssignmentModal()" class="px-3.5 py-2 rounded-xl text-xs font-medium text-stone-300 hover:bg-stone-800 transition">Cancel</button>
+        <button onclick="confirmTaskAssignment()" class="px-4 py-2 rounded-xl text-xs font-semibold bg-gradient-to-r from-emerald-600 to-teal-600 hover:from-emerald-500 hover:to-teal-500 text-white shadow-lg transition flex items-center gap-1.5">
+          <span>Assign &amp; Send Invite</span>
+          <span>→</span>
+        </button>
+      </div>
+    </div>
+  </div>
+
+  <!-- TOAST NOTIFICATION CONTAINER -->
+  <div id="toastContainer" class="fixed top-16 right-5 z-50 flex flex-col gap-2 pointer-events-none"></div>
+
+  <script>
+    /**
+     * ChalkFlow v2 Architecture
+     * - Vector Stroke Engine: Every freehand chalk, underline, or notebook highlighter pass is stored as a vector stroke object
+     *   enabling Whole-Stroke Object Erasure, 3-weight partial erasing, multi-pass translucent layering, and Ctrl+Z Undo.
+     * - 8-Point Resize System: Shapes, Box Clouds, Custom Polygon Clouds, Stickers, and Notes feature 8 resize handles.
+     * - Dual Cloud Tools:
+     *   1) Free-Click Scalloped Cloud (point-by-point scalloped path, closes on double-click or within 25px of start point).
+     *   2) Drag Box Cloud (click & hold drag rectangle with scalloped border + 8-point resize handles).
+     */
+
+    const STATE = {
+      surfaceMode: 'chalkboard', // 'chalkboard' | 'notebook'
+      workspace: 'master',
+      tool: 'chalk', // 'select' | 'pan' | 'chalk' | 'underline' | 'highlighter' | 'arrow' | 'cloud-poly' | 'cloud-box' | 'eraser'
+      eraserMode: 'medium', // 'fine' (8px) | 'medium' (22px) | 'broad' (46px) | 'stroke' (whole-line touch delete)
+      activeColor: '#f8fafc',
+      shapeFilled: true,
+      pan: { x: -40, y: -30 },
+      zoom: 1,
+      isSpacePressed: false,
+      isPanning: false,
+      panStart: { x: 0, y: 0 },
+
+      // Vector strokes & undo history
+      strokes: [], // { id, surface, tool, color, width, alpha, points: [{x,y}], highlightHover?: boolean }
+      activeStroke: null,
+      undoStack: [],
+
+      // Dual Cloud interactive drafts
+      polyCloudDraft: null, // { points: [{x,y}], cursorPt: {x,y}, nearStart: boolean }
+      boxCloudDraft: null,  // { startX, startY, currX, currY }
+
+      // Arrows & Elements
+      tempArrow: null,
+      selectedElementId: null,
+      pendingAssignment: null,
+      assignedTasks: [],
+      elements: [],
+      connectors: []
+    };
+
+    const CHALK_COLORS = [
+      { name: 'Lecture White', hex: '#f8fafc' },
+      { name: 'Pastel Yellow', hex: '#fde047' },
+      { name: 'Sky Blue', hex: '#7dd3fc' },
+      { name: 'Coral Pink', hex: '#fda4af' },
+      { name: 'Mint Green', hex: '#86efac' },
+      { name: 'Soft Lavender', hex: '#d8b4fe' }
+    ];
+
+    const NOTEBOOK_INK_COLORS = [
+      { name: 'Fountain Black', hex: '#1e293b' },
+      { name: 'Cobalt Blue', hex: '#1d4ed8' },
+      { name: 'Crimson Red', hex: '#dc2626' },
+      { name: 'Emerald Ink', hex: '#047857' },
+      { name: 'Plum Ink', hex: '#6d28d9' },
+      { name: 'Amber Ochre', hex: '#b45309' }
+    ];
+
+    const NOTEBOOK_HIGHLIGHTER_COLORS = [
+      { name: 'Highlighter Yellow', hex: '#facc15' },
+      { name: 'Electric Pink', hex: '#f472b6' },
+      { name: 'Fluorescent Lime', hex: '#a3e635' },
+      { name: 'Neon Cyan', hex: '#38bdf8' },
+      { name: 'Highlighter Orange', hex: '#fb923c' }
+    ];
+
+    const ATTENDEES = [
+      { id: 'att-1', name: 'Dr. Elena Vance', role: 'Product Lead', email: 'elena.vance@chalkflow.io', initials: 'EV', color: 'bg-sky-600' },
+      { id: 'att-2', name: 'Marcus Chen', role: 'Systems Architect', email: 'marcus.chen@chalkflow.io', initials: 'MC', color: 'bg-amber-600' },
+      { id: 'att-3', name: 'Priya Nair', role: 'UX Design Lead', email: 'priya.nair@chalkflow.io', initials: 'PN', color: 'bg-rose-600' },
+      { id: 'att-4', name: 'Devon Brooks', role: 'Frontend Eng', email: 'devon.brooks@chalkflow.io', initials: 'DB', color: 'bg-emerald-600' },
+      { id: 'att-5', name: 'Hannah Abbott', role: 'QA & Release', email: 'hannah.abbott@chalkflow.io', initials: 'HA', color: 'bg-purple-600' }
+    ];
+
+    let TAKEAWAYS = [
+      { id: 'tk-1', title: 'Finalize OAuth2 & Calendar Sync Webhook', source: 'AI Note-Taker • 10:14 AM', tag: 'Deliverable', priority: 'High', onBoard: false },
+      { id: 'tk-2', title: 'Audit Chalkboard Touch Latency on iPad', source: 'AI Note-Taker • 10:19 AM', tag: 'Action Item', priority: 'Medium', onBoard: false },
+      { id: 'tk-3', title: 'Publish Q4 Workflow Template Library', source: 'AI Note-Taker • 10:26 AM', tag: 'Deliverable', priority: 'High', onBoard: false },
+      { id: 'tk-4', title: 'Review Admin vs. Personal Notebook Permissions', source: 'AI Note-Taker • 10:31 AM', tag: 'Follow-Up', priority: 'Normal', onBoard: false }
+    ];
+
+    const viewport = document.getElementById('canvasViewport');
+    const world = document.getElementById('infiniteWorld');
+    const freehandCanvas = document.getElementById('freehandCanvas');
+    const ctx = freehandCanvas.getContext('2d');
+    const elementsLayer = document.getElementById('elementsLayer');
+    const connectorsGroup = document.getElementById('connectorsGroup');
+    const tempConnectorGroup = document.getElementById('tempConnectorGroup');
+
+    window.addEventListener('DOMContentLoaded', () => {
+      renderActivePalette();
+      renderAttendeesSidebar();
+      renderTakeawaysSidebar();
+      buildNotebookSpiral();
+      loadInitialDemoState();
+      setupCanvasInteractions();
+      setupKeyboardShortcuts();
+
+      const future = new Date();
+      future.setDate(future.getDate() + 3);
+      document.getElementById('modalDueDate').value = future.toISOString().split('T')[0];
+    });
+
+    /**
+     * Dynamic Swatch Palette (Chalk Colors, Notebook Inks, or Fluorescent Highlighter Colors)
+     */
+    function renderActivePalette() {
+      const container = document.getElementById('chalkPalette');
+      let palette = CHALK_COLORS;
+
+      if (STATE.surfaceMode === 'notebook') {
+        palette = STATE.tool === 'highlighter' ? NOTEBOOK_HIGHLIGHTER_COLORS : NOTEBOOK_INK_COLORS;
+      }
+
+      if (!palette.some(p => p.hex === STATE.activeColor)) {
+        STATE.activeColor = palette[0].hex;
+      }
+
+      container.innerHTML = palette.map(c => {
+        const isActive = STATE.activeColor === c.hex;
+        const shapeClass = STATE.tool === 'highlighter' ? 'w-6 h-4 rounded-md' : 'w-6 h-3 rounded-full';
+        return `
+          <button
+            onclick="selectColor('${c.hex}', '${c.name}')"
+            class="chalk-stick ${shapeClass} cursor-pointer ${isActive ? 'active' : ''}"
+            style="background-color: ${c.hex};"
+            title="${c.name}"
+          ></button>
+        `;
+      }).join('');
+    }
+
+    function selectColor(hex, name) {
+      STATE.activeColor = hex;
+      renderActivePalette();
+      if (['select', 'pan', 'eraser'].includes(STATE.tool)) {
+        setTool('chalk');
+      }
+      showToast(`Color: ${name}`, 'info');
+    }
+
+    /**
+     * Switch Between Master Chalkboard & Personal Ruled Notebook
+     */
+    function switchSurfaceMode(mode) {
+      STATE.surfaceMode = mode;
+      STATE.polyCloudDraft = null;
+      STATE.boxCloudDraft = null;
+      tempConnectorGroup.innerHTML = '';
+
+      const outerFrame = document.getElementById('outerFrame');
+      const btnChalk = document.getElementById('btnModeChalkboard');
+      const btnNote = document.getElementById('btnModeNotebook');
+      const spiral = document.getElementById('notebookSpiral');
+      const tabs = document.getElementById('notebookTabs');
+      const toolbar = document.getElementById('floatingToolbar');
+      const penLabel = document.getElementById('penToolLabel');
+      const worldGrid = document.getElementById('worldGrid');
+      const btnUnderline = document.getElementById('btnToolUnderline');
+      const btnHighlighter = document.getElementById('btnToolHighlighter');
+
+      if (mode === 'chalkboard') {
+        outerFrame.classList.add('wood-frame', 'p-2', 'sm:p-3');
+        outerFrame.classList.remove('bg-amber-950', 'p-1.5');
+        viewport.classList.add('surface-chalkboard', 'wood-bevel-inner');
+        viewport.classList.remove('surface-notebook');
+        spiral.classList.add('hidden');
+        tabs.classList.add('hidden');
+        worldGrid.classList.remove('hidden');
+
+        // Chalkboard shows Underline tool, hides Highlighter
+        btnUnderline.classList.remove('hidden');
+        btnHighlighter.classList.add('hidden');
+        if (STATE.tool === 'highlighter') STATE.tool = 'underline';
+
+        toolbar.classList.add('chalk-tray');
+        toolbar.classList.remove('desk-tray');
+        toolbar.querySelectorAll('.tool-btn').forEach(b => {
+          b.classList.add('text-stone-200');
+          b.classList.remove('text-stone-800');
+        });
+        penLabel.textContent = 'Chalk';
+        STATE.activeColor = '#f8fafc';
+
+        btnChalk.className = 'flex items-center gap-1.5 px-2.5 sm:px-3 py-1.5 rounded-lg text-xs font-medium transition-all bg-emerald-900/80 text-amber-100 border border-emerald-600/50 shadow';
+        btnNote.className = 'flex items-center gap-1.5 px-2.5 sm:px-3 py-1.5 rounded-lg text-xs font-medium transition-all text-stone-400 hover:text-stone-200';
+      } else {
+        outerFrame.classList.remove('wood-frame', 'p-2', 'sm:p-3');
+        outerFrame.classList.add('bg-amber-950', 'p-1.5');
+        viewport.classList.remove('surface-chalkboard', 'wood-bevel-inner');
+        viewport.classList.add('surface-notebook');
+        spiral.classList.remove('hidden');
+        tabs.classList.remove('hidden');
+        worldGrid.classList.add('hidden');
+
+        // Personal Notebook shows Highlighter, hides Chalk Underline
+        btnUnderline.classList.add('hidden');
+        btnHighlighter.classList.remove('hidden');
+        if (STATE.tool === 'underline') STATE.tool = 'highlighter';
+
+        toolbar.classList.remove('chalk-tray');
+        toolbar.classList.add('desk-tray');
+        toolbar.querySelectorAll('.tool-btn').forEach(b => {
+          b.classList.remove('text-stone-200');
+          b.classList.add('text-stone-800');
+        });
+        penLabel.textContent = 'Ink Pen';
+        STATE.activeColor = STATE.tool === 'highlighter' ? '#facc15' : '#1e293b';
+
+        btnNote.className = 'flex items-center gap-1.5 px-2.5 sm:px-3 py-1.5 rounded-lg text-xs font-medium transition-all bg-amber-100 text-amber-950 border border-amber-300 shadow';
+        btnChalk.className = 'flex items-center gap-1.5 px-2.5 sm:px-3 py-1.5 rounded-lg text-xs font-medium transition-all text-stone-400 hover:text-stone-200';
+      }
+
+      renderActivePalette();
+      redrawAllStrokes();
+      renderElements();
+      renderConnectors();
+      updateToolUI();
+    }
+
+    function handleWorkspaceChange(val) {
+      STATE.workspace = val;
+      const sub = document.getElementById('workspaceSubtitle');
+      if (val === 'master') {
+        sub.textContent = 'Q4 Product Sync • Admin Master Board';
+        if (STATE.surfaceMode !== 'chalkboard') switchSurfaceMode('chalkboard');
+      } else if (val === 'collab') {
+        sub.textContent = 'Architecture & Workflows • Shared Board';
+        if (STATE.surfaceMode !== 'chalkboard') switchSurfaceMode('chalkboard');
+      } else if (val === 'notebook_alpha') {
+        sub.textContent = 'Personal Workspace • Project Alpha Ruled Pad';
+        if (STATE.surfaceMode !== 'notebook') switchSurfaceMode('notebook');
+      } else {
+        sub.textContent = 'Personal Workspace • Sprint Notes Pad';
+        if (STATE.surfaceMode !== 'notebook') switchSurfaceMode('notebook');
+      }
+    }
+
+    function selectNotebookTab(tab) {
+      ['tabAlpha', 'tabResearch', 'tabIdeas'].forEach(id => {
+        const el = document.getElementById(id);
+        el.className = 'px-2.5 py-1 rounded-lg text-xs font-medium text-amber-900 hover:bg-amber-200/70 transition';
+      });
+      const activeMap = { alpha: 'tabAlpha', research: 'tabResearch', ideas: 'tabIdeas' };
+      document.getElementById(activeMap[tab]).className = 'px-2.5 py-1 rounded-lg text-xs font-semibold bg-amber-800 text-amber-50 shadow-sm transition';
+      showToast(`Notebook tab: ${tab.toUpperCase()}`, 'info');
+    }
+
+    function buildNotebookSpiral() {
+      const spiral = document.getElementById('spiral-binding') || document.getElementById('notebookSpiral');
+      let rings = '';
+      for (let i = 0; i < 18; i++) {
+        rings += `<div class="w-6 h-2.5 rounded-full bg-gradient-to-r from-stone-400 via-stone-200 to-stone-500 shadow-md border border-stone-600/50 -ml-2"></div>`;
+      }
+      spiral.innerHTML = rings;
+    }
+
+    /**
+     * Tool Selection & Popover Controls
+     */
+    function setTool(toolName) {
+      STATE.tool = toolName;
+      STATE.polyCloudDraft = null;
+      STATE.boxCloudDraft = null;
+      tempConnectorGroup.innerHTML = '';
+      closePopovers();
+      renderActivePalette();
+      updateToolUI();
+    }
+
+    function updateToolUI() {
+      document.querySelectorAll('.tool-btn').forEach(btn => {
+        const t = btn.dataset.tool;
+        const isMatch = t === STATE.tool || (t === 'cloud' && (STATE.tool === 'cloud-poly' || STATE.tool === 'cloud-box'));
+        btn.classList.remove('active', 'bg-white/20', 'bg-amber-900/15', 'ring-1', 'ring-amber-300/70', 'ring-amber-600/60', 'text-amber-200', 'text-amber-900');
+        if (isMatch) {
+          if (STATE.surfaceMode === 'chalkboard') {
+            btn.classList.add('active', 'bg-white/20', 'ring-1', 'ring-amber-300/70', 'text-amber-200');
+          } else {
+            btn.classList.add('active', 'bg-amber-900/15', 'ring-1', 'ring-amber-600/60', 'text-amber-900');
+          }
+        }
+      });
+
+      const labels = {
+        select: ['Move & 8-Point Resize', 'Click any shape/cloud/sticker to show 8 resize handles'],
+        pan: ['Pan Infinite Canvas', 'Drag anywhere to pan • Scroll to zoom'],
+        chalk: [STATE.surfaceMode === 'chalkboard' ? 'Chalk Stick' : 'Fountain Ink Pen', 'Hold Shift for straight lines • Ctrl+Z to Undo'],
+        underline: ['Chalk Underline Accent', 'Draw crisp emphasis rules under chalk notes • Hold Shift to lock straight'],
+        highlighter: ['Notebook Fluorescent Highlighter', 'Layer passes to darken • Hold Shift for straight vertical/horizontal'],
+        arrow: ['Smart Snap & Bendable Arrow', 'Drag between shapes & release • Drag midpoint circle to bend'],
+        'cloud-poly': ['Free-Click Scalloped Cloud', 'Click vertices to trace cloud • Double-click or click near start to close'],
+        'cloud-box': ['Drag Box Cloud Callout', 'Click & drag to size rectangular cloud • 8-point stretch handles'],
+        eraser: [`Eraser (${STATE.eraserMode === 'stroke' ? '⚡ Whole Line' : STATE.eraserMode.toUpperCase()})`, STATE.eraserMode === 'stroke' ? 'Touch any drawn line to delete the entire stroke' : 'Drag to erase stroke segments']
+      };
+
+      const info = labels[STATE.tool] || [STATE.tool, ''];
+      document.getElementById('activeToolLabel').textContent = `Tool: ${info[0]}`;
+      document.getElementById('activeToolHint').textContent = info[1];
+
+      if (STATE.tool === 'pan' || STATE.isSpacePressed) {
+        viewport.style.cursor = 'grab';
+      } else if (STATE.tool === 'select') {
+        viewport.style.cursor = 'default';
+      } else {
+        viewport.style.cursor = 'crosshair';
+      }
+    }
+
+    function toggleEraserPopover() {
+      const wasOpen = !document.getElementById('eraserPopover').classList.contains('hidden');
+      closePopovers();
+      setTool('eraser');
+      if (!wasOpen) document.getElementById('eraserPopover').classList.remove('hidden');
+    }
+
+    function selectEraserMode(mode) {
+      STATE.eraserMode = mode;
+      document.querySelectorAll('.eraser-opt').forEach(btn => {
+        btn.className = 'eraser-opt flex flex-col items-center gap-1.5 p-2 rounded-xl bg-stone-800 hover:bg-stone-700 border border-stone-700 transition';
+      });
+      const activeBtn = document.getElementById('er-' + mode);
+      if (activeBtn) {
+        activeBtn.className = 'eraser-opt flex flex-col items-center gap-1.5 p-2 rounded-xl bg-emerald-600/30 border border-emerald-400 text-emerald-200 transition';
+      }
+      document.getElementById('eraserToolLabel').textContent = mode === 'stroke' ? 'Line Del' : 'Eraser';
+      closePopovers();
+      updateToolUI();
+    }
+
+    function toggleCloudPopover() {
+      const wasOpen = !document.getElementById('cloudPopover').classList.contains('hidden');
+      closePopovers();
+      if (!wasOpen) document.getElementById('cloudPopover').classList.remove('hidden');
+    }
+
+    function activateCloudTool(cloudMode) {
+      setTool(cloudMode);
+      showToast(
+        cloudMode === 'cloud-poly'
+          ? 'Click points on the board to build scalloped cloud; double-click or click start to close'
+          : 'Click and drag on the board to draw a stretchable Box Cloud',
+        'info'
+      );
+    }
+
+    function toggleShapePopover() {
+      const wasOpen = !document.getElementById('shapePopover').classList.contains('hidden');
+      closePopovers();
+      if (!wasOpen) document.getElementById('shapePopover').classList.remove('hidden');
+    }
+
+    function toggleStickerPopover() {
+      const wasOpen = !document.getElementById('stickerPopover').classList.contains('hidden');
+      closePopovers();
+      if (!wasOpen) document.getElementById('stickerPopover').classList.remove('hidden');
+    }
+
+    function closePopovers() {
+      ['eraserPopover', 'cloudPopover', 'shapePopover', 'stickerPopover'].forEach(id => {
+        const el = document.getElementById(id);
+        if (el) el.classList.add('hidden');
+      });
+    }
+
+    function setShapeFillMode(filled) {
+      STATE.shapeFilled = filled;
+      const bFill = document.getElementById('btnShapeFilled');
+      const bTrans = document.getElementById('btnShapeTranslucent');
+      if (filled) {
+        bFill.className = 'py-1.5 px-2 rounded-lg text-xs font-medium bg-emerald-600 text-white shadow transition';
+        bTrans.className = 'py-1.5 px-2 rounded-lg text-xs font-medium text-stone-400 hover:text-stone-200 transition';
+      } else {
+        bTrans.className = 'py-1.5 px-2 rounded-lg text-xs font-medium bg-emerald-600 text-white shadow transition';
+        bFill.className = 'py-1.5 px-2 rounded-lg text-xs font-medium text-stone-400 hover:text-stone-200 transition';
+      }
+    }
+
+    /**
+     * Left & Right Meeting Panels
+     */
+    function renderAttendeesSidebar(filter = '') {
+      const list = document.getElementById('attendeeList');
+      const filtered = ATTENDEES.filter(a =>
+        a.name.toLowerCase().includes(filter.toLowerCase()) ||
+        a.role.toLowerCase().includes(filter.toLowerCase())
+      );
+      document.getElementById('attendeeCount').textContent = filtered.length;
+
+      list.innerHTML = filtered.map(att => `
+        <div
+          draggable="true"
+          ondragstart="handleSidebarDragStart(event, 'attendee', '${att.id}')"
+          class="group p-2 rounded-xl bg-stone-900/90 hover:bg-stone-800/95 border border-stone-800 hover:border-emerald-500/50 cursor-grab active:cursor-grabbing transition flex items-center justify-between shadow-sm"
+        >
+          <div class="flex items-center gap-2 min-w-0">
+            <div class="w-7 h-7 rounded-full ${att.color} flex items-center justify-center text-[11px] font-bold text-white shrink-0 shadow">
+              ${att.initials}
+            </div>
+            <div class="min-w-0">
+              <div class="text-xs font-semibold text-stone-100 truncate">${att.name}</div>
+              <div class="text-[10px] text-stone-400 truncate">${att.role}</div>
+            </div>
+          </div>
+          <span class="text-[10px] px-1.5 py-0.5 rounded bg-stone-800 text-stone-400 group-hover:text-emerald-300 transition">Drag</span>
+        </div>
+      `).join('');
+    }
+
+    function filterAttendees(val) {
+      renderAttendeesSidebar(val);
+    }
+
+    function renderTakeawaysSidebar() {
+      const list = document.getElementById('takeawaysList');
+      list.innerHTML = TAKEAWAYS.map(tk => `
+        <div
+          draggable="true"
+          ondragstart="handleSidebarDragStart(event, 'deliverable', '${tk.id}')"
+          class="p-2.5 rounded-xl bg-stone-900/95 hover:bg-stone-800 border ${tk.onBoard ? 'border-emerald-700/50 opacity-75' : 'border-amber-500/30 hover:border-amber-400'} cursor-grab active:cursor-grabbing transition shadow-sm group"
+        >
+          <div class="flex items-center justify-between gap-1 mb-1">
+            <span class="text-[9px] font-semibold uppercase tracking-wider px-1.5 py-0.5 rounded ${tk.priority === 'High' ? 'bg-rose-500/20 text-rose-300 border border-rose-500/30' : 'bg-amber-500/20 text-amber-300 border border-amber-500/30'}">
+              ${tk.tag} • ${tk.priority}
+            </span>
+            <span class="text-[10px] text-stone-500 font-mono">${tk.onBoard ? 'Placed ✓' : 'Drag →'}</span>
+          </div>
+          <p class="text-xs font-medium text-stone-100 leading-snug group-hover:text-amber-200 transition">${tk.title}</p>
+        </div>
+      `).join('');
+    }
+
+    function simulateLiveTakeaway() {
+      const samples = [
+        'Verify Encrypted Socket Sync for Multi-User Board',
+        'Design Custom Chalk Dust Particle Shader v2',
+        'Schedule Weekly Executive Board Review Invite',
+        'Export Meeting Minutes & Workflow Diagram to PDF'
+      ];
+      const pick = samples[Math.floor(Math.random() * samples.length)];
+      const now = new Date();
+      const timeStr = now.toLocaleTimeString([], { hour: '2-digit', minute: '2-digit' });
+      TAKEAWAYS.unshift({
+        id: 'tk-' + Date.now(),
+        title: pick,
+        source: `AI Note-Taker • ${timeStr}`,
+        tag: 'Deliverable',
+        priority: 'High',
+        onBoard: false
+      });
+      renderTakeawaysSidebar();
+      showToast('New AI takeaway transcribed from audio!', 'success');
+    }
+
+    function handleSidebarDragStart(e, kind, refId) {
+      e.dataTransfer.setData('text/plain', JSON.stringify({ kind, refId }));
+    }
+
+    viewport.addEventListener('dragover', (e) => {
+      e.preventDefault();
+      e.dataTransfer.dropEffect = 'copy';
+      const pt = screenToWorld(e.clientX, e.clientY);
+      highlightNearbyAttendee(pt.x, pt.y);
+    });
+
+    viewport.addEventListener('drop', (e) => {
+      e.preventDefault();
+      clearAttendeeHighlights();
+      const raw = e.dataTransfer.getData('text/plain');
+      if (!raw) return;
+
+      try {
+        const data = JSON.parse(raw);
+        const pt = screenToWorld(e.clientX, e.clientY);
+
+        if (data.kind === 'attendee') {
+          const att = ATTENDEES.find(a => a.id === data.refId);
+          if (!att) return;
+          const el = createElementData('attendee', pt.x - 85, pt.y - 34, {
+            attendeeId: att.id,
+            name: att.name,
+            role: att.role,
+            email: att.email,
+            initials: att.initials,
+            badgeColor: att.color
+          });
+          STATE.elements.push(el);
+          STATE.undoStack.push({ type: 'add-element', elementId: el.id });
+          renderElements();
+          showToast(`${att.name} added to board`, 'info');
+        } else if (data.kind === 'deliverable') {
+          const tk = TAKEAWAYS.find(t => t.id === data.refId);
+          if (!tk) return;
+          tk.onBoard = true;
+          renderTakeawaysSidebar();
+
+          const el = createElementData('deliverable', pt.x - 110, pt.y - 45, {
+            takeawayId: tk.id,
+            title: tk.title,
+            priority: tk.priority,
+            assignedTo: null,
+            dueDate: null
+          });
+          STATE.elements.push(el);
+          STATE.undoStack.push({ type: 'add-element', elementId: el.id });
+          renderElements();
+          checkDeliverableProximityTrigger(el);
+        }
+      } catch (err) {
+        console.error(err);
+      }
+    });
+
+    function findNearbyAttendee(x, y, radius = 175) {
+      let closest = null;
+      let minDist = radius;
+      STATE.elements.forEach(el => {
+        if (el.type === 'attendee') {
+          const cx = el.x + (el.w || 185) / 2;
+          const cy = el.y + (el.h || 68) / 2;
+          const d = Math.hypot(cx - x, cy - y);
+          if (d < minDist) {
+            minDist = d;
+            closest = el;
+          }
+        }
+      });
+      return closest;
+    }
+
+    function highlightNearbyAttendee(x, y) {
+      clearAttendeeHighlights();
+      const target = findNearbyAttendee(x, y);
+      if (target) {
+        const dom = document.getElementById(`el-${target.id}`);
+        if (dom) dom.classList.add('snap-target-highlight');
+      }
+    }
+
+    function clearAttendeeHighlights() {
+      document.querySelectorAll('.snap-target-highlight').forEach(el => el.classList.remove('snap-target-highlight'));
+    }
+
+    function checkDeliverableProximityTrigger(deliverableEl) {
+      const dx = deliverableEl.x + (deliverableEl.w || 225) / 2;
+      const dy = deliverableEl.y + (deliverableEl.h || 96) / 2;
+      const targetAttendee = findNearbyAttendee(dx, dy, 185);
+
+      if (targetAttendee) {
+        deliverableEl.x = targetAttendee.x;
+        deliverableEl.y = targetAttendee.y + 84;
+        renderElements();
+
+        const existingConn = STATE.connectors.find(c => c.fromId === targetAttendee.id && c.toId === deliverableEl.id);
+        if (!existingConn) {
+          STATE.connectors.push({
+            id: 'conn-' + Date.now(),
+            fromId: targetAttendee.id,
+            toId: deliverableEl.id,
+            color: '#fde047',
+            bendOffset: { x: 0, y: 0 }
+          });
+          renderConnectors();
+        }
+        openAssignmentModal(targetAttendee, deliverableEl);
+      }
+    }
+
+    function openAssignmentModal(attendeeEl, deliverableEl) {
+      STATE.pendingAssignment = { attendeeEl, deliverableEl };
+      document.getElementById('modalAssigneeName').textContent = attendeeEl.data.name;
+      document.getElementById('modalDeliverableTitle').textContent = deliverableEl.data.title;
+      document.getElementById('modalEmailPreview').textContent = `Dispatches calendar invite to ${attendeeEl.data.email}`;
+      document.getElementById('modalNotes').value = '';
+      document.getElementById('assignModal').classList.remove('hidden');
+    }
+
+    function closeAssignmentModal() {
+      document.getElementById('assignModal').classList.add('hidden');
+      STATE.pendingAssignment = null;
+    }
+
+    function confirmTaskAssignment() {
+      if (!STATE.pendingAssignment) return;
+      const { attendeeEl, deliverableEl } = STATE.pendingAssignment;
+      const dueDate = document.getElementById('modalDueDate').value || '2026-12-08';
+      const dueTime = document.getElementById('modalDueTime').value || '14:00';
+      const sendCal = document.getElementById('modalSendCalendar').checked;
+
+      deliverableEl.data.assignedTo = attendeeEl.data.name;
+      deliverableEl.data.dueDate = `${dueDate} • ${dueTime}`;
+
+      STATE.assignedTasks.unshift({
+        assignee: attendeeEl.data.name,
+        email: attendeeEl.data.email,
+        title: deliverableEl.data.title,
+        due: `${dueDate} at ${dueTime}`
+      });
+
+      updateAssignedLogSidebar();
+      renderElements();
+      closeAssignmentModal();
+
+      showToast(
+        sendCal
+          ? `📅 Calendar invite sent to ${attendeeEl.data.email} for ${dueDate}`
+          : `✅ Assigned to ${attendeeEl.data.name} (Due ${dueDate})`,
+        'success'
+      );
+    }
+
+    function updateAssignedLogSidebar() {
+      document.getElementById('assignedCountBadge').textContent = `${STATE.assignedTasks.length} Sent`;
+      document.getElementById('assignedLogList').innerHTML = STATE.assignedTasks.map(item => `
+        <div class="p-2 rounded-lg bg-stone-900 border border-emerald-800/40 text-[11px]">
+          <div class="flex items-center justify-between text-emerald-300 font-semibold">
+            <span>${item.assignee}</span>
+            <span>📅 ${item.due.split(' ')[0]}</span>
+          </div>
+          <div class="text-stone-300 truncate mt-0.5">${item.title}</div>
+        </div>
+      `).join('');
+    }
+
+    /**
+     * Elements Creation, 8-Point Resize Handles & Scalloped Cloud SVG Generators
+     */
+    function createElementData(type, x, y, data = {}) {
+      const defaults = {
+        attendee: { w: 185, h: 68 },
+        deliverable: { w: 225, h: 98 },
+        shape: { w: 175, h: 92 },
+        cloud: { w: 240, h: 130 },
+        'cloud-poly': { w: 240, h: 150 },
+        sticker: { w: 76, h: 82 },
+        note: { w: 215, h: 96 }
+      };
+      const dim = defaults[type] || { w: 160, h: 80 };
+      return {
+        id: 'el-' + Date.now() + '-' + Math.floor(Math.random() * 1000),
+        type,
+        x,
+        y,
+        w: dim.w,
+        h: dim.h,
+        data
+      };
+    }
+
+    function spawnWorkflowShape(shapeKind) {
+      closePopovers();
+      const center = getViewportWorldCenter();
+      const offset = (STATE.elements.length % 5) * 20;
+      const el = createElementData('shape', center.x - 85 + offset, center.y - 45 + offset, {
+        shapeKind,
+        filled: STATE.shapeFilled,
+        color: STATE.activeColor,
+        text: shapeKind === 'diamond' ? 'Decision Split?' : shapeKind === 'star' ? 'Key Milestone' : 'Workflow Step'
+      });
+      if (['circle', 'diamond', 'star'].includes(shapeKind)) {
+        el.w = 135;
+        el.h = 135;
+      }
+      STATE.elements.push(el);
+      STATE.selectedElementId = el.id;
+      STATE.undoStack.push({ type: 'add-element', elementId: el.id });
+      renderElements();
+      setTool('select');
+    }
+
+    function spawnSticker(emoji, label) {
+      closePopovers();
+      const center = getViewportWorldCenter();
+      const el = createElementData('sticker', center.x - 38, center.y - 38, { emoji, label });
+      STATE.elements.push(el);
+      STATE.selectedElementId = el.id;
+      STATE.undoStack.push({ type: 'add-element', elementId: el.id });
+      renderElements();
+      setTool('select');
+    }
+
+    function addTextNoteAtCenter() {
+      const center = getViewportWorldCenter();
+      const el = createElementData('note', center.x - 105, center.y - 45, {
+        color: STATE.activeColor,
+        text: 'Lecture / Workflow Note...'
+      });
+      STATE.elements.push(el);
+      STATE.selectedElementId = el.id;
+      STATE.undoStack.push({ type: 'add-element', elementId: el.id });
+      renderElements();
+      setTool('select');
+    }
+
+    /**
+     * Generates scalloped cloud arcs along any closed polygon or rectangle perimeter
+     */
+    function buildScallopedPathFromPoints(pts, scallopStep = 26) {
+      if (!pts || pts.length < 3) return '';
+      let d = '';
+      for (let i = 0; i < pts.length; i++) {
+        const p1 = pts[i];
+        const p2 = pts[(i + 1) % pts.length];
+        const dx = p2.x - p1.x;
+        const dy = p2.y - p1.y;
+        const edgeLen = Math.hypot(dx, dy);
+        const count = Math.max(1, Math.round(edgeLen / scallopStep));
+
+        if (i === 0) d += `M ${p1.x.toFixed(1)} ${p1.y.toFixed(1)} `;
+
+        // Outward normal (assuming clockwise winding)
+        const nx = dy / (edgeLen || 1);
+        const ny = -dx / (edgeLen || 1);
+
+        for (let s = 0; s < count; s++) {
+          const t1 = s / count;
+          const t2 = (s + 1) / count;
+          const sx = p1.x + dx * t1;
+          const sy = p1.y + dy * t1;
+          const ex = p1.x + dx * t2;
+          const ey = p1.y + dy * t2;
+          const midX = (sx + ex) / 2 + nx * (scallopStep * 0.45);
+          const midY = (sy + ey) / 2 + ny * (scallopStep * 0.45);
+          d += `Q ${midX.toFixed(1)} ${midY.toFixed(1)}, ${ex.toFixed(1)} ${ey.toFixed(1)} `;
+        }
+      }
+      return d + 'Z';
+    }
+
+    function ensureClockwise(pts) {
+      let area = 0;
+      for (let i = 0; i < pts.length; i++) {
+        const j = (i + 1) % pts.length;
+        area += (pts[j].x - pts[i].x) * (pts[j].y + pts[i].y);
+      }
+      return area > 0 ? [...pts].reverse() : pts;
+    }
+
+    function render8ResizeHandles(el) {
+      if (STATE.selectedElementId !== el.id) return '';
+      const dirs = ['nw', 'n', 'ne', 'e', 'se', 's', 'sw', 'w'];
+      return dirs.map(dir => `
+        <div
+          onmousedown="startElementResize(event, '${el.id}', '${dir}')"
+          class="resize-handle rh-${dir}"
+          title="Drag to resize (${dir.toUpperCase()})"
+        ></div>
+      `).join('');
+    }
+
+    function renderElements() {
+      const isChalk = STATE.surfaceMode === 'chalkboard';
+      elementsLayer.innerHTML = STATE.elements.map(el => {
+        const isSelected = STATE.selectedElementId === el.id;
+        const ringClass = isSelected ? 'ring-2 ring-amber-400/90' : '';
+        const handlesHtml = render8ResizeHandles(el);
+
+        if (el.type === 'attendee') {
+          return `
+            <div
+              id="el-${el.id}"
+              onmousedown="startElementDrag(event, '${el.id}')"
+              style="left:${el.x}px; top:${el.y}px; width:${el.w}px; height:${el.h}px;"
+              class="absolute cursor-move rounded-2xl p-2.5 transition-shadow ${ringClass} ${isChalk ? 'bg-stone-900/90 border-2 border-sky-300/60 text-stone-100 shadow-xl' : 'bg-white border-2 border-sky-600/50 text-stone-900 shadow-md'}"
+            >
+              ${handlesHtml}
+              <div class="flex items-center gap-2.5">
+                <div class="w-9 h-9 rounded-full ${el.data.badgeColor} flex items-center justify-center text-xs font-bold text-white shrink-0 shadow">
+                  ${el.data.initials}
+                </div>
+                <div class="min-w-0 flex-1">
+                  <div class="text-xs font-bold truncate">${el.data.name}</div>
+                  <div class="text-[10px] ${isChalk ? 'text-sky-300' : 'text-sky-700'} truncate">${el.data.role}</div>
+                </div>
+              </div>
+              <div class="mt-1.5 pt-1 border-t ${isChalk ? 'border-white/10 text-stone-400' : 'border-stone-200 text-stone-500'} flex items-center justify-between text-[9px] font-mono">
+                <span>● ATTENDEE</span>
+                <span>Drop Task</span>
+              </div>
+            </div>
+          `;
+        }
+
+        if (el.type === 'deliverable') {
+          const assigned = el.data.assignedTo;
+          return `
+            <div
+              id="el-${el.id}"
+              onmousedown="startElementDrag(event, '${el.id}')"
+              style="left:${el.x}px; top:${el.y}px; width:${el.w}px; min-height:${el.h}px;"
+              class="absolute cursor-move rounded-2xl p-3 transition-shadow ${ringClass} ${isChalk ? 'bg-[#262318]/95 border-2 border-amber-300/75 text-amber-50 shadow-2xl' : 'bg-amber-50 border-2 border-amber-500/70 text-stone-900 shadow-lg'}"
+            >
+              ${handlesHtml}
+              <div class="flex items-center justify-between gap-1 mb-1">
+                <span class="text-[9px] font-bold uppercase tracking-wider px-1.5 py-0.5 rounded ${isChalk ? 'bg-amber-400/20 text-amber-300' : 'bg-amber-200 text-amber-900'}">
+                  Deliverable
+                </span>
+                <button onclick="deleteElement(event, '${el.id}')" class="text-[10px] opacity-60 hover:opacity-100 px-1">✕</button>
+              </div>
+              <div contenteditable="true" onmousedown="event.stopPropagation()" class="editable-area text-xs font-semibold leading-snug ${isChalk ? 'text-white' : 'text-stone-900'}">
+                ${el.data.title}
+              </div>
+              ${assigned ? `
+                <div class="mt-2 pt-1.5 border-t ${isChalk ? 'border-amber-300/20 text-emerald-300' : 'border-amber-300 text-emerald-800'} text-[10px] font-medium flex items-center justify-between">
+                  <span>👤 ${assigned.split(' ')[0]}</span>
+                  <span>📅 ${el.data.dueDate}</span>
+                </div>
+              ` : `
+                <div class="mt-2 text-[10px] ${isChalk ? 'text-amber-300/80' : 'text-amber-700'} italic">
+                  ↳ Drag onto an Attendee to assign
+                </div>
+              `}
+            </div>
+          `;
+        }
+
+        if (el.type === 'shape') {
+          const filled = el.data.filled;
+          const color = el.data.color || '#fde047';
+          const textContrast = filled ? '#111827' : (isChalk ? color : '#1e293b');
+          const bgStyle = filled ? color : (isChalk ? 'rgba(255,255,255,0.06)' : 'rgba(255,255,255,0.55)');
+          const borderStyle = `3px solid ${color}`;
+
+          if (el.data.shapeKind === 'diamond') {
+            return `
+              <div
+                id="el-${el.id}"
+                onmousedown="startElementDrag(event, '${el.id}')"
+                style="left:${el.x}px; top:${el.y}px; width:${el.w}px; height:${el.h}px;"
+                class="absolute cursor-move flex items-center justify-center ${ringClass}"
+              >
+                ${handlesHtml}
+                <div style="background:${bgStyle}; border:${borderStyle};" class="w-[72%] h-[72%] rotate-45 rounded-xl shadow-lg"></div>
+                <div
+                  contenteditable="true"
+                  onmousedown="event.stopPropagation()"
+                  oninput="updateElementText('${el.id}', this.innerText)"
+                  style="color:${textContrast}; z-index: 25;"
+                  class="editable-area absolute text-center text-xs font-bold px-3 leading-tight ${isChalk ? 'chalk-text text-base' : 'notebook-text text-lg'}"
+                >${el.data.text}</div>
+              </div>
+            `;
+          }
+
+          if (el.data.shapeKind === 'star') {
+            return `
+              <div
+                id="el-${el.id}"
+                onmousedown="startElementDrag(event, '${el.id}')"
+                style="left:${el.x}px; top:${el.y}px; width:${el.w}px; height:${el.h}px;"
+                class="absolute cursor-move flex items-center justify-center ${ringClass}"
+              >
+                ${handlesHtml}
+                <svg viewBox="0 0 100 100" preserveAspectRatio="none" class="w-full h-full drop-shadow-lg">
+                  <polygon
+                    points="50,4 63,36 97,38 71,60 79,93 50,75 21,93 29,60 3,38 37,36"
+                    fill="${filled ? color : 'rgba(255,255,255,0.08)'}"
+                    stroke="${color}"
+                    stroke-width="3.5"
+                    stroke-linejoin="round"
+                  />
+                </svg>
+                <div
+                  contenteditable="true"
+                  onmousedown="event.stopPropagation()"
+                  oninput="updateElementText('${el.id}', this.innerText)"
+                  style="color:${textContrast}; z-index: 25;"
+                  class="editable-area absolute text-center text-xs font-bold px-4 leading-tight ${isChalk ? 'chalk-text text-sm' : 'notebook-text text-base'}"
+                >${el.data.text}</div>
+              </div>
+            `;
+          }
+
+          const radiusClass = el.data.shapeKind === 'circle' ? 'rounded-full' : 'rounded-2xl';
+          return `
+            <div
+              id="el-${el.id}"
+              onmousedown="startElementDrag(event, '${el.id}')"
+              style="left:${el.x}px; top:${el.y}px; width:${el.w}px; height:${el.h}px; background:${bgStyle}; border:${borderStyle};"
+              class="absolute cursor-move ${radiusClass} p-3 flex items-center justify-center shadow-lg ${ringClass}"
+            >
+              ${handlesHtml}
+              <div
+                contenteditable="true"
+                onmousedown="event.stopPropagation()"
+                oninput="updateElementText('${el.id}', this.innerText)"
+                style="color:${textContrast}; z-index: 25;"
+                class="editable-area w-full text-center font-bold leading-snug ${isChalk ? 'chalk-text text-lg' : 'notebook-text text-xl'}"
+              >${el.data.text}</div>
+            </div>
+          `;
+        }
+
+        // Box Scalloped Cloud (Stretchable with 8 Handles)
+        if (el.type === 'cloud') {
+          const stroke = el.data.color || (isChalk ? '#7dd3fc' : '#0284c7');
+          const boxPts = [
+            { x: 14, y: 14 },
+            { x: el.w - 14, y: 14 },
+            { x: el.w - 14, y: el.h - 14 },
+            { x: 14, y: el.h - 14 }
+          ];
+          const pathD = buildScallopedPathFromPoints(boxPts, 28);
+          return `
+            <div
+              id="el-${el.id}"
+              onmousedown="startElementDrag(event, '${el.id}')"
+              style="left:${el.x}px; top:${el.y}px; width:${el.w}px; height:${el.h}px;"
+              class="absolute cursor-move flex items-center justify-center ${ringClass}"
+            >
+              ${handlesHtml}
+              <svg viewBox="0 0 ${el.w} ${el.h}" class="w-full h-full overflow-visible drop-shadow">
+                <path
+                  d="${pathD}"
+                  fill="${isChalk ? 'rgba(125, 211, 252, 0.08)' : 'rgba(2, 132, 199, 0.08)'}"
+                  stroke="${stroke}"
+                  stroke-width="3"
+                  stroke-linejoin="round"
+                />
+              </svg>
+              <div
+                contenteditable="true"
+                onmousedown="event.stopPropagation()"
+                oninput="updateElementText('${el.id}', this.innerText)"
+                style="color:${isChalk ? stroke : '#0f172a'}; z-index: 25;"
+                class="editable-area absolute px-6 text-center leading-tight ${isChalk ? 'chalk-text text-lg' : 'notebook-text text-xl font-semibold'}"
+              >${el.data.text}</div>
+            </div>
+          `;
+        }
+
+        // Custom Free-Click Polygon Scalloped Cloud (Scales smoothly with 8 Handles)
+        if (el.type === 'cloud-poly') {
+          const stroke = el.data.color || (isChalk ? '#7dd3fc' : '#0284c7');
+          const normPts = el.data.normPoints || [];
+          const scaledPts = normPts.map(np => ({
+            x: 12 + np.nx * Math.max(20, el.w - 24),
+            y: 12 + np.ny * Math.max(20, el.h - 24)
+          }));
+          const pathD = buildScallopedPathFromPoints(scaledPts, 24);
+          return `
+            <div
+              id="el-${el.id}"
+              onmousedown="startElementDrag(event, '${el.id}')"
+              style="left:${el.x}px; top:${el.y}px; width:${el.w}px; height:${el.h}px;"
+              class="absolute cursor-move flex items-center justify-center ${ringClass}"
+            >
+              ${handlesHtml}
+              <svg viewBox="0 0 ${el.w} ${el.h}" class="w-full h-full overflow-visible drop-shadow">
+                <path
+                  d="${pathD}"
+                  fill="${isChalk ? 'rgba(125, 211, 252, 0.09)' : 'rgba(2, 132, 199, 0.09)'}"
+                  stroke="${stroke}"
+                  stroke-width="3"
+                  stroke-linejoin="round"
+                />
+              </svg>
+              <div
+                contenteditable="true"
+                onmousedown="event.stopPropagation()"
+                oninput="updateElementText('${el.id}', this.innerText)"
+                style="color:${isChalk ? stroke : '#0f172a'}; z-index: 25;"
+                class="editable-area absolute px-6 text-center leading-tight ${isChalk ? 'chalk-text text-lg' : 'notebook-text text-xl font-semibold'}"
+              >${el.data.text}</div>
+            </div>
+          `;
+        }
+
+        if (el.type === 'sticker') {
+          const emojiSize = Math.max(24, Math.min(el.w, el.h) * 0.62);
+          return `
+            <div
+              id="el-${el.id}"
+              onmousedown="startElementDrag(event, '${el.id}')"
+              style="left:${el.x}px; top:${el.y}px; width:${el.w}px; height:${el.h}px;"
+              class="absolute cursor-move select-none flex flex-col items-center justify-center group ${ringClass} p-1 rounded-xl"
+            >
+              ${handlesHtml}
+              <span style="font-size:${emojiSize}px; line-height:1;" class="drop-shadow-md transform group-hover:scale-105 transition">${el.data.emoji}</span>
+              <span class="text-[10px] font-bold px-1.5 py-0.5 rounded bg-black/65 text-white mt-1 truncate max-w-full">${el.data.label}</span>
+            </div>
+          `;
+        }
+
+        if (el.type === 'note') {
+          const textColor = isChalk ? (el.data.color || '#f8fafc') : '#1e293b';
+          return `
+            <div
+              id="el-${el.id}"
+              onmousedown="startElementDrag(event, '${el.id}')"
+              style="left:${el.x}px; top:${el.y}px; width:${el.w}px; height:${el.h}px;"
+              class="absolute cursor-move p-2.5 rounded-xl border border-dashed flex items-center ${isChalk ? 'border-white/25 bg-white/[0.03]' : 'border-stone-400/60 bg-amber-100/50'} ${ringClass}"
+            >
+              ${handlesHtml}
+              <div
+                contenteditable="true"
+                onmousedown="event.stopPropagation()"
+                oninput="updateElementText('${el.id}', this.innerText)"
+                style="color:${textColor};"
+                class="editable-area w-full leading-snug ${isChalk ? 'chalk-text text-xl' : 'notebook-text text-2xl font-semibold'}"
+              >${el.data.text}</div>
+            </div>
+          `;
+        }
+
+        return '';
+      }).join('');
+    }
+
+    function updateElementText(id, text) {
+      const el = STATE.elements.find(e => e.id === id);
+      if (el) el.data.text = text;
+    }
+
+    function deleteElement(e, id) {
+      e.stopPropagation();
+      STATE.elements = STATE.elements.filter(el => el.id !== id);
+      STATE.connectors = STATE.connectors.filter(c => c.fromId !== id && c.toId !== id);
+      if (STATE.selectedElementId === id) STATE.selectedElementId = null;
+      renderElements();
+      renderConnectors();
+    }
+
+    /**
+     * 8-Point Resize Logic (nw, n, ne, e, se, s, sw, w)
+     */
+    let resizingState = null;
+
+    function startElementResize(e, id, dir) {
+      e.stopPropagation();
+      const el = STATE.elements.find(item => item.id === id);
+      if (!el) return;
+      const pt = screenToWorld(e.clientX, e.clientY);
+      resizingState = {
+        el,
+        dir,
+        startMouse: pt,
+        origX: el.x,
+        origY: el.y,
+        origW: el.w || 160,
+        origH: el.h || 80
+      };
+    }
+
+    /**
+     * Dragging Elements Inside the Infinite Canvas
+     */
+    let draggingEl = null;
+    let dragOffset = { x: 0, y: 0 };
+
+    function startElementDrag(e, id) {
+      if (STATE.tool === 'arrow') {
+        e.stopPropagation();
+        const pt = screenToWorld(e.clientX, e.clientY);
+        STATE.tempArrow = {
+          fromId: id,
+          startX: pt.x,
+          startY: pt.y,
+          currX: pt.x,
+          currY: pt.y,
+          samples: [{ x: pt.x, y: pt.y }]
+        };
+        return;
+      }
+
+      if (STATE.tool === 'eraser') {
+        if (STATE.eraserMode !== 'stroke') {
+          deleteElement(e, id);
+        }
+        return;
+      }
+
+      e.stopPropagation();
+      STATE.selectedElementId = id;
+      const el = STATE.elements.find(item => item.id === id);
+      if (!el) return;
+
+      const pt = screenToWorld(e.clientX, e.clientY);
+      draggingEl = el;
+      dragOffset = { x: pt.x - el.x, y: pt.y - el.y };
+      renderElements();
+    }
+
+    /**
+     * Smart Snap & Bendable Workflow Arrows
+     */
+    let draggingBendConnectorId = null;
+
+    function startBendDrag(e, connId) {
+      e.stopPropagation();
+      draggingBendConnectorId = connId;
+    }
+
+    function getElementCenter(el) {
+      return {
+        x: el.x + (el.w || 160) / 2,
+        y: el.y + (el.h || 80) / 2
+      };
+    }
+
+    function getBoxEdgeIntersection(el, targetPt) {
+      const cx = el.x + (el.w || 160) / 2;
+      const cy = el.y + (el.h || 80) / 2;
+      const hw = (el.w || 160) / 2 + 6;
+      const hh = (el.h || 80) / 2 + 6;
+
+      const dx = targetPt.x - cx;
+      const dy = targetPt.y - cy;
+      if (dx === 0 && dy === 0) return { x: cx, y: cy };
+
+      const scaleX = Math.abs(dx) > 0 ? hw / Math.abs(dx) : Infinity;
+      const scaleY = Math.abs(dy) > 0 ? hh / Math.abs(dy) : Infinity;
+      const scale = Math.min(scaleX, scaleY);
+
+      return {
+        x: cx + dx * scale,
+        y: cy + dy * scale
+      };
+    }
+
+    function getMarkerIdForColor(hex) {
+      if (STATE.surfaceMode === 'notebook') return 'url(#arrow-ink-dark)';
+      if (hex === '#fde047') return 'url(#arrow-chalk-yellow)';
+      if (hex === '#7dd3fc') return 'url(#arrow-chalk-blue)';
+      if (hex === '#fda4af') return 'url(#arrow-chalk-pink)';
+      if (hex === '#86efac') return 'url(#arrow-chalk-green)';
+      return 'url(#arrow-chalk-white)';
+    }
+
+    function renderConnectors() {
+      const isChalk = STATE.surfaceMode === 'chalkboard';
+      connectorsGroup.innerHTML = STATE.connectors.map(conn => {
+        const fromEl = STATE.elements.find(e => e.id === conn.fromId);
+        const toEl = STATE.elements.find(e => e.id === conn.toId);
+        if (!fromEl || !toEl) return '';
+
+        const fromCenter = getElementCenter(fromEl);
+        const toCenter = getElementCenter(toEl);
+
+        const midX = (fromCenter.x + toCenter.x) / 2 + (conn.bendOffset?.x || 0);
+        const midY = (fromCenter.y + toCenter.y) / 2 + (conn.bendOffset?.y || 0);
+
+        const startPt = getBoxEdgeIntersection(fromEl, { x: midX, y: midY });
+        const endPt = getBoxEdgeIntersection(toEl, { x: midX, y: midY });
+
+        const ctrlX = 2 * midX - 0.5 * (startPt.x + endPt.x);
+        const ctrlY = 2 * midY - 0.5 * (startPt.y + endPt.y);
+
+        const strokeColor = isChalk ? (conn.color || '#f8fafc') : '#1e293b';
+        const marker = getMarkerIdForColor(strokeColor);
+
+        return `
+          <g class="pointer-events-auto group">
+            <path
+              d="M ${startPt.x} ${startPt.y} Q ${ctrlX} ${ctrlY} ${endPt.x} ${endPt.y}"
+              fill="none"
+              stroke="${strokeColor}"
+              stroke-width="3"
+              stroke-linecap="round"
+              marker-end="${marker}"
+            />
+            <circle
+              cx="${midX}"
+              cy="${midY}"
+              r="7"
+              fill="${isChalk ? '#1b2a24' : '#faf6ed'}"
+              stroke="${strokeColor}"
+              stroke-width="2.5"
+              class="cursor-grab opacity-75 hover:opacity-100 hover:scale-125 transition-transform"
+              onmousedown="startBendDrag(event, '${conn.id}')"
+            >
+              <title>Drag to bend or curve workflow arrow</title>
+            </circle>
+          </g>
+        `;
+      }).join('');
+    }
+
+    function findElementAtPoint(x, y, excludeId = null) {
+      for (let i = STATE.elements.length - 1; i >= 0; i--) {
+        const el = STATE.elements[i];
+        if (el.id === excludeId) continue;
+        if (x >= el.x - 15 && x <= el.x + (el.w || 160) + 15 && y >= el.y - 15 && y <= el.y + (el.h || 80) + 15) {
+          return el;
+        }
+      }
+      return null;
+    }
+
+    /**
+     * Infinite Pan, Zoom, Dual Clouds, Vector Strokes & Eraser Interactions
+     */
+    function screenToWorld(clientX, clientY) {
+      const rect = viewport.getBoundingClientRect();
+      return {
+        x: (clientX - rect.left - STATE.pan.x) / STATE.zoom,
+        y: (clientY - rect.top - STATE.pan.y) / STATE.zoom
+      };
+    }
+
+    function updateWorldTransform() {
+      world.style.transform = `translate(${STATE.pan.x}px, ${STATE.pan.y}px) scale(${STATE.zoom})`;
+      document.getElementById('zoomPercent').textContent = `${Math.round(STATE.zoom * 100)}%`;
+    }
+
+    function zoomBoard(delta) {
+      STATE.zoom = Math.min(2.2, Math.max(0.45, +(STATE.zoom + delta).toFixed(2)));
+      updateWorldTransform();
+    }
+
+    function resetViewport() {
+      STATE.pan = { x: -40, y: -30 };
+      STATE.zoom = 1;
+      updateWorldTransform();
+    }
+
+    function setupCanvasInteractions() {
+      // Double-click completes Free-Click Scalloped Cloud
+      viewport.addEventListener('dblclick', (e) => {
+        if (STATE.tool === 'cloud-poly' && STATE.polyCloudDraft && STATE.polyCloudDraft.points.length >= 3) {
+          e.preventDefault();
+          finalizePolyCloud();
+        }
+      });
+
+      viewport.addEventListener('mousedown', (e) => {
+        if (e.target.closest('#floatingToolbar') || e.target.closest('#eraserPopover') || e.target.closest('#cloudPopover') || e.target.closest('#shapePopover') || e.target.closest('#stickerPopover') || e.target.closest('#notebookTabs')) {
+          return;
+        }
+        closePopovers();
+
+        if (STATE.tool === 'pan' || STATE.isSpacePressed || e.button === 1) {
+          STATE.isPanning = true;
+          STATE.panStart = { x: e.clientX - STATE.pan.x, y: e.clientY - STATE.pan.y };
+          viewport.style.cursor = 'grabbing';
+          return;
+        }
+
+        const pt = screenToWorld(e.clientX, e.clientY);
+
+        // TOOL A: Free-Click Point-by-Point Scalloped Cloud
+        if (STATE.tool === 'cloud-poly') {
+          if (!STATE.polyCloudDraft) {
+            STATE.polyCloudDraft = {
+              points: [pt],
+              cursorPt: pt,
+              nearStart: false
+            };
+            renderPolyCloudPreview();
+          } else {
+            const startPt = STATE.polyCloudDraft.points[0];
+            if (STATE.polyCloudDraft.points.length >= 3 && Math.hypot(pt.x - startPt.x, pt.y - startPt.y) <= 28) {
+              finalizePolyCloud();
+            } else {
+              STATE.polyCloudDraft.points.push(pt);
+              renderPolyCloudPreview();
+            }
+          }
+          return;
+        }
+
+        // TOOL B: Drag Box Cloud (Click & Hold)
+        if (STATE.tool === 'cloud-box') {
+          STATE.boxCloudDraft = {
+            startX: pt.x,
+            startY: pt.y,
+            currX: pt.x,
+            currY: pt.y
+          };
+          return;
+        }
+
+        // TOOL C: Smart Snap & Bendable Arrow
+        if (STATE.tool === 'arrow') {
+          const fromEl = findElementAtPoint(pt.x, pt.y);
+          STATE.tempArrow = {
+            fromId: fromEl ? fromEl.id : null,
+            startX: pt.x,
+            startY: pt.y,
+            currX: pt.x,
+            currY: pt.y,
+            samples: [{ x: pt.x, y: pt.y }]
+          };
+          return;
+        }
+
+        // TOOL D: 4-Mode Eraser
+        if (STATE.tool === 'eraser') {
+          if (STATE.eraserMode === 'stroke') {
+            deleteWholeStrokeAtPoint(pt);
+            STATE.isEraserDragging = true;
+          } else {
+            const widthMap = { fine: 8, medium: 22, broad: 46 };
+            STATE.activeStroke = {
+              id: 'str-' + Date.now(),
+              surface: STATE.surfaceMode,
+              tool: 'eraser',
+              color: '#000000',
+              width: widthMap[STATE.eraserMode] || 22,
+              alpha: 1,
+              points: [pt]
+            };
+            STATE.strokes.push(STATE.activeStroke);
+            STATE.undoStack.push({ type: 'add-stroke', strokeId: STATE.activeStroke.id });
+            redrawAllStrokes();
+          }
+          return;
+        }
+
+        // TOOL E: Chalk / Ink Pen / Chalk Underline / Notebook Highlighter
+        if (['chalk', 'underline', 'highlighter'].includes(STATE.tool)) {
+          const isHighlight = STATE.tool === 'highlighter';
+          const isUnderline = STATE.tool === 'underline';
+          STATE.activeStroke = {
+            id: 'str-' + Date.now(),
+            surface: STATE.surfaceMode,
+            tool: STATE.tool,
+            color: STATE.activeColor,
+            width: isHighlight ? 24 : isUnderline ? 4.5 : (STATE.surfaceMode === 'chalkboard' ? 3.5 : 2.5),
+            alpha: isHighlight ? 0.34 : 0.9,
+            startPt: pt,
+            points: [pt]
+          };
+          STATE.strokes.push(STATE.activeStroke);
+          STATE.undoStack.push({ type: 'add-stroke', strokeId: STATE.activeStroke.id });
+          redrawAllStrokes();
+          return;
+        }
+
+        // Clicking empty background deselects
+        if (e.target === viewport || e.target === world || e.target === elementsLayer) {
+          STATE.selectedElementId = null;
+          renderElements();
+        }
+      });
+
+      window.addEventListener('mousemove', (e) => {
+        if (STATE.isPanning) {
+          STATE.pan.x = e.clientX - STATE.panStart.x;
+          STATE.pan.y = e.clientY - STATE.panStart.y;
+          updateWorldTransform();
+          return;
+        }
+
+        const pt = screenToWorld(e.clientX, e.clientY);
+
+        // 8-Point Resize Active
+        if (resizingState) {
+          const { el, dir, startMouse, origX, origY, origW, origH } = resizingState;
+          const dx = pt.x - startMouse.x;
+          const dy = pt.y - startMouse.y;
+          const minW = 54;
+          const minH = 44;
+
+          if (dir.includes('e')) el.w = Math.max(minW, origW + dx);
+          if (dir.includes('s')) el.h = Math.max(minH, origH + dy);
+          if (dir.includes('w')) {
+            const newW = Math.max(minW, origW - dx);
+            el.x = origX + (origW - newW);
+            el.w = newW;
+          }
+          if (dir.includes('n')) {
+            const newH = Math.max(minH, origH - dy);
+            el.y = origY + (origH - newH);
+            el.h = newH;
+          }
+          renderElements();
+          renderConnectors();
+          return;
+        }
+
+        // Dragging Element
+        if (draggingEl) {
+          draggingEl.x = pt.x - dragOffset.x;
+          draggingEl.y = pt.y - dragOffset.y;
+          const dom = document.getElementById(`el-${draggingEl.id}`);
+          if (dom) {
+            dom.style.left = `${draggingEl.x}px`;
+            dom.style.top = `${draggingEl.y}px`;
+          }
+          renderConnectors();
+          if (draggingEl.type === 'deliverable') {
+            highlightNearbyAttendee(draggingEl.x + draggingEl.w / 2, draggingEl.y + draggingEl.h / 2);
+          }
+          return;
+        }
+
+        // Bending Arrow Midpoint
+        if (draggingBendConnectorId) {
+          const conn = STATE.connectors.find(c => c.id === draggingBendConnectorId);
+          if (conn) {
+            const fromEl = STATE.elements.find(el => el.id === conn.fromId);
+            const toEl = STATE.elements.find(el => el.id === conn.toId);
+            if (fromEl && toEl) {
+              const fc = getElementCenter(fromEl);
+              const tc = getElementCenter(toEl);
+              conn.bendOffset = {
+                x: pt.x - (fc.x + tc.x) / 2,
+                y: pt.y - (fc.y + tc.y) / 2
+              };
+              renderConnectors();
+            }
+          }
+          return;
+        }
+
+        // Live Polygon Cloud Preview
+        if (STATE.tool === 'cloud-poly' && STATE.polyCloudDraft) {
+          STATE.polyCloudDraft.cursorPt = pt;
+          const startPt = STATE.polyCloudDraft.points[0];
+          STATE.polyCloudDraft.nearStart =
+            STATE.polyCloudDraft.points.length >= 3 &&
+            Math.hypot(pt.x - startPt.x, pt.y - startPt.y) <= 28;
+          renderPolyCloudPreview();
+          return;
+        }
+
+        // Live Drag Box Cloud Preview
+        if (STATE.boxCloudDraft) {
+          STATE.boxCloudDraft.currX = pt.x;
+          STATE.boxCloudDraft.currY = pt.y;
+          const x = Math.min(STATE.boxCloudDraft.startX, pt.x);
+          const y = Math.min(STATE.boxCloudDraft.startY, pt.y);
+          const w = Math.max(40, Math.abs(pt.x - STATE.boxCloudDraft.startX));
+          const h = Math.max(40, Math.abs(pt.y - STATE.boxCloudDraft.startY));
+          const boxPts = [
+            { x: x + 12, y: y + 12 },
+            { x: x + w - 12, y: y + 12 },
+            { x: x + w - 12, y: y + h - 12 },
+            { x: x + 12, y: y + h - 12 }
+          ];
+          const previewPath = buildScallopedPathFromPoints(boxPts, 28);
+          tempConnectorGroup.innerHTML = `
+            <path d="${previewPath}" fill="rgba(125,211,252,0.12)" stroke="${STATE.activeColor}" stroke-width="3" stroke-dasharray="6 4" />
+          `;
+          return;
+        }
+
+        // Whole-Stroke Eraser Hover/Drag
+        if (STATE.tool === 'eraser' && STATE.eraserMode === 'stroke') {
+          if (STATE.isEraserDragging) {
+            deleteWholeStrokeAtPoint(pt);
+          } else {
+            highlightStrokeUnderCursor(pt);
+          }
+          return;
+        }
+
+        // Active Freehand / Highlighter / Underline Stroke
+        if (STATE.activeStroke) {
+          let nextPt = pt;
+          // Shift Key Straight-Line Constraint (Vertical or Horizontal for Highlighter, or 45-deg/axis snap for Chalk/Underline)
+          if (e.shiftKey && STATE.activeStroke.startPt) {
+            const sp = STATE.activeStroke.startPt;
+            const dx = Math.abs(pt.x - sp.x);
+            const dy = Math.abs(pt.y - sp.y);
+            if (dx >= dy) {
+              nextPt = { x: pt.x, y: sp.y };
+            } else {
+              nextPt = { x: sp.x, y: pt.y };
+            }
+            STATE.activeStroke.points = [sp, nextPt];
+          } else {
+            STATE.activeStroke.points.push(nextPt);
+          }
+          redrawAllStrokes();
+          return;
+        }
+
+        // Temp Arrow Preview
+        if (STATE.tempArrow) {
+          STATE.tempArrow.currX = pt.x;
+          STATE.tempArrow.currY = pt.y;
+          STATE.tempArrow.samples.push({ x: pt.x, y: pt.y });
+          const d = STATE.tempArrow.samples.map((p, i) => `${i === 0 ? 'M' : 'L'} ${p.x} ${p.y}`).join(' ');
+          tempConnectorGroup.innerHTML = `<path d="${d}" fill="none" stroke="${STATE.activeColor}" stroke-width="3" stroke-dasharray="6 4" stroke-linecap="round" />`;
+        }
+      });
+
+      window.addEventListener('mouseup', () => {
+        if (STATE.isPanning) {
+          STATE.isPanning = false;
+          updateToolUI();
+        }
+        if (resizingState) {
+          resizingState = null;
+        }
+        if (draggingEl) {
+          const dropped = draggingEl;
+          draggingEl = null;
+          clearAttendeeHighlights();
+          if (dropped.type === 'deliverable') {
+            checkDeliverableProximityTrigger(dropped);
+          }
+        }
+        if (draggingBendConnectorId) {
+          draggingBendConnectorId = null;
+        }
+        if (STATE.isEraserDragging) {
+          STATE.isEraserDragging = false;
+        }
+        if (STATE.activeStroke) {
+          STATE.activeStroke = null;
+        }
+        if (STATE.boxCloudDraft) {
+          finalizeBoxCloud(STATE.boxCloudDraft);
+          STATE.boxCloudDraft = null;
+          tempConnectorGroup.innerHTML = '';
+        }
+        if (STATE.tempArrow) {
+          finalizeSmartSnapArrow(STATE.tempArrow);
+          STATE.tempArrow = null;
+          tempConnectorGroup.innerHTML = '';
+        }
+      });
+
+      viewport.addEventListener('wheel', (e) => {
+        if (e.ctrlKey || e.metaKey) {
+          e.preventDefault();
+          zoomBoard(e.deltaY < 0 ? 0.08 : -0.08);
+        } else {
+          STATE.pan.x -= e.deltaX * 0.6;
+          STATE.pan.y -= e.deltaY * 0.6;
+          updateWorldTransform();
+        }
+      }, { passive: false });
+    }
+
+    /**
+     * Dual Cloud Finalizers
+     */
+    function renderPolyCloudPreview() {
+      const draft = STATE.polyCloudDraft;
+      if (!draft) {
+        tempConnectorGroup.innerHTML = '';
+        return;
+      }
+      const pts = [...draft.points, draft.cursorPt];
+      let d = '';
+      for (let i = 0; i < pts.length - 1; i++) {
+        const p1 = pts[i];
+        const p2 = pts[i + 1];
+        const dx = p2.x - p1.x;
+        const dy = p2.y - p1.y;
+        const len = Math.hypot(dx, dy);
+        const count = Math.max(1, Math.round(len / 24));
+        if (i === 0) d += `M ${p1.x} ${p1.y} `;
+        const nx = dy / (len || 1);
+        const ny = -dx / (len || 1);
+        for (let s = 0; s < count; s++) {
+          const t1 = s / count;
+          const t2 = (s + 1) / count;
+          const sx = p1.x + dx * t1;
+          const sy = p1.y + dy * t1;
+          const ex = p1.x + dx * t2;
+          const ey = p1.y + dy * t2;
+          const mx = (sx + ex) / 2 + nx * 11;
+          const my = (sy + ey) / 2 + ny * 11;
+          d += `Q ${mx} ${my}, ${ex} ${ey} `;
+        }
+      }
+
+      const startPt = draft.points[0];
+      const verticesHtml = draft.points.map((p, idx) => `
+        <circle cx="${p.x}" cy="${p.y}" r="${idx === 0 ? 7 : 4.5}" fill="${idx === 0 && draft.nearStart ? '#4ade80' : '#fde047'}" stroke="#111827" stroke-width="2" />
+      `).join('');
+
+      const snapRing = draft.nearStart
+        ? `<circle cx="${startPt.x}" cy="${startPt.y}" r="16" fill="none" stroke="#4ade80" stroke-width="2.5" stroke-dasharray="3 3" />`
+        : '';
+
+      tempConnectorGroup.innerHTML = `
+        <path d="${d}" fill="none" stroke="${STATE.activeColor}" stroke-width="3" stroke-linecap="round" />
+        ${snapRing}
+        ${verticesHtml}
+      `;
+    }
+
+    function finalizePolyCloud() {
+      const draft = STATE.polyCloudDraft;
+      STATE.polyCloudDraft = null;
+      tempConnectorGroup.innerHTML = '';
+      if (!draft || draft.points.length < 3) return;
+
+      const cwPts = ensureClockwise(draft.points);
+      const xs = cwPts.map(p => p.x);
+      const ys = cwPts.map(p => p.y);
+      const minX = Math.min(...xs) - 16;
+      const minY = Math.min(...ys) - 16;
+      const maxX = Math.max(...xs) + 16;
+      const maxY = Math.max(...ys) + 16;
+      const w = Math.max(90, maxX - minX);
+      const h = Math.max(70, maxY - minY);
+
+      const normPoints = cwPts.map(p => ({
+        nx: (p.x - (minX + 12)) / Math.max(20, w - 24),
+        ny: (p.y - (minY + 12)) / Math.max(20, h - 24)
+      }));
+
+      const cloudEl = createElementData('cloud-poly', minX, minY, {
+        color: STATE.activeColor,
+        normPoints,
+        text: 'Custom Cloud Note'
+      });
+      cloudEl.w = w;
+      cloudEl.h = h;
+
+      STATE.elements.push(cloudEl);
+      STATE.selectedElementId = cloudEl.id;
+      STATE.undoStack.push({ type: 'add-element', elementId: cloudEl.id });
+      renderElements();
+      setTool('select');
+      showToast('Custom scalloped cloud created! Use 8 handles to resize.', 'success');
+    }
+
+    function finalizeBoxCloud(draft) {
+      const x = Math.min(draft.startX, draft.currX);
+      const y = Math.min(draft.startY, draft.currY);
+      const w = Math.max(120, Math.abs(draft.currX - draft.startX));
+      const h = Math.max(75, Math.abs(draft.currY - draft.startY));
+
+      const cloudEl = createElementData('cloud', x, y, {
+        color: STATE.activeColor,
+        text: 'Box Cloud Callout'
+      });
+      cloudEl.w = w;
+      cloudEl.h = h;
+
+      STATE.elements.push(cloudEl);
+      STATE.selectedElementId = cloudEl.id;
+      STATE.undoStack.push({ type: 'add-element', elementId: cloudEl.id });
+      renderElements();
+      setTool('select');
+      showToast('Stretchable Box Cloud created with 8 resize handles!', 'success');
+    }
+
+    /**
+     * Vector Freehand Canvas Renderer + Whole-Stroke Object Eraser
+     */
+    function redrawAllStrokes() {
+      ctx.clearRect(0, 0, freehandCanvas.width, freehandCanvas.height);
+
+      const visibleStrokes = STATE.strokes.filter(s => s.surface === STATE.surfaceMode);
+      visibleStrokes.forEach(stroke => {
+        if (!stroke.points || stroke.points.length === 0) return;
+        ctx.save();
+
+        if (stroke.tool === 'eraser') {
+          ctx.globalCompositeOperation = 'destination-out';
+          ctx.lineWidth = stroke.width;
+          ctx.lineCap = 'round';
+          ctx.lineJoin = 'round';
+          ctx.beginPath();
+          stroke.points.forEach((p, idx) => idx === 0 ? ctx.moveTo(p.x, p.y) : ctx.lineTo(p.x, p.y));
+          ctx.stroke();
+          ctx.restore();
+          return;
+        }
+
+        // Translucent Highlighter (Stacking multiple passes naturally darkens!)
+        if (stroke.tool === 'highlighter') {
+          ctx.globalCompositeOperation = 'multiply';
+          ctx.globalAlpha = stroke.highlightHover ? 0.65 : (stroke.alpha || 0.34);
+          ctx.strokeStyle = stroke.highlightHover ? '#ef4444' : stroke.color;
+          ctx.lineWidth = stroke.width || 24;
+          ctx.lineCap = 'butt';
+          ctx.lineJoin = 'round';
+          ctx.beginPath();
+          stroke.points.forEach((p, idx) => idx === 0 ? ctx.moveTo(p.x, p.y) : ctx.lineTo(p.x, p.y));
+          ctx.stroke();
+          ctx.restore();
+          return;
+        }
+
+        // Chalk Underline Accent
+        if (stroke.tool === 'underline') {
+          ctx.strokeStyle = stroke.highlightHover ? '#ef4444' : stroke.color;
+          ctx.lineWidth = stroke.width || 4.5;
+          ctx.lineCap = 'round';
+          ctx.globalAlpha = 0.92;
+          ctx.beginPath();
+          stroke.points.forEach((p, idx) => idx === 0 ? ctx.moveTo(p.x, p.y) : ctx.lineTo(p.x, p.y));
+          ctx.stroke();
+
+          // Secondary thin chalk accent line underneath
+          ctx.lineWidth = 1.8;
+          ctx.globalAlpha = 0.65;
+          ctx.beginPath();
+          stroke.points.forEach((p, idx) => idx === 0 ? ctx.moveTo(p.x, p.y + 6) : ctx.lineTo(p.x, p.y + 6));
+          ctx.stroke();
+          ctx.restore();
+          return;
+        }
+
+        // Standard Chalk Stick or Notebook Fountain Ink Pen
+        ctx.strokeStyle = stroke.highlightHover ? '#ef4444' : stroke.color;
+        ctx.lineWidth = stroke.width || 3.2;
+        ctx.lineCap = 'round';
+        ctx.lineJoin = 'round';
+        ctx.globalAlpha = stroke.surface === 'chalkboard' ? 0.88 : 0.95;
+        ctx.beginPath();
+        stroke.points.forEach((p, idx) => idx === 0 ? ctx.moveTo(p.x, p.y) : ctx.lineTo(p.x, p.y));
+        ctx.stroke();
+
+        ctx.restore();
+      });
+    }
+
+    function distToSegment(p, v, w) {
+      const l2 = (v.x - w.x) ** 2 + (v.y - w.y) ** 2;
+      if (l2 === 0) return Math.hypot(p.x - v.x, p.y - v.y);
+      let t = ((p.x - v.x) * (w.x - v.x) + (p.y - v.y) * (w.y - v.y)) / l2;
+      t = Math.max(0, Math.min(1, t));
+      return Math.hypot(p.x - (v.x + t * (w.x - v.x)), p.y - (v.y + t * (w.y - v.y)));
+    }
+
+    function findStrokeNearPoint(pt, tolerance = 14) {
+      for (let i = STATE.strokes.length - 1; i >= 0; i--) {
+        const s = STATE.strokes[i];
+        if (s.surface !== STATE.surfaceMode || s.tool === 'eraser') continue;
+        const hitRadius = Math.max(tolerance, (s.width || 4) / 2 + 8);
+        for (let j = 0; j < s.points.length; j++) {
+          const p1 = s.points[j];
+          const p2 = s.points[j + 1] || p1;
+          if (distToSegment(pt, p1, p2) <= hitRadius) {
+            return s;
+          }
+        }
+      }
+      return null;
+    }
+
+    function highlightStrokeUnderCursor(pt) {
+      let changed = false;
+      const hit = findStrokeNearPoint(pt);
+      STATE.strokes.forEach(s => {
+        const shouldHover = hit && s.id === hit.id;
+        if (!!s.highlightHover !== !!shouldHover) {
+          s.highlightHover = shouldHover;
+          changed = true;
+        }
+      });
+      if (changed) redrawAllStrokes();
+    }
+
+    function deleteWholeStrokeAtPoint(pt) {
+      const hit = findStrokeNearPoint(pt);
+      if (hit) {
+        STATE.strokes = STATE.strokes.filter(s => s.id !== hit.id);
+        STATE.undoStack.push({ type: 'restore-stroke', stroke: hit });
+        redrawAllStrokes();
+        showToast('⚡ Whole freehand stroke erased', 'info');
+      }
+    }
+
+    /**
+     * Global Undo (Ctrl+Z)
+     */
+    function undoLastAction() {
+      const action = STATE.undoStack.pop();
+      if (!action) {
+        showToast('Nothing left to undo', 'info');
+        return;
+      }
+      if (action.type === 'add-stroke') {
+        STATE.strokes = STATE.strokes.filter(s => s.id !== action.strokeId);
+        redrawAllStrokes();
+      } else if (action.type === 'restore-stroke') {
+        STATE.strokes.push(action.stroke);
+        redrawAllStrokes();
+      } else if (action.type === 'add-element') {
+        STATE.elements = STATE.elements.filter(el => el.id !== action.elementId);
+        STATE.connectors = STATE.connectors.filter(c => c.fromId !== action.elementId && c.toId !== action.elementId);
+        if (STATE.selectedElementId === action.elementId) STATE.selectedElementId = null;
+        renderElements();
+        renderConnectors();
+      }
+      showToast('Undid last action', 'info');
+    }
+
+    /**
+     * Finalize Smart Snap Arrow
+     */
+    function finalizeSmartSnapArrow(temp) {
+      let fromEl = temp.fromId ? STATE.elements.find(e => e.id === temp.fromId) : findElementAtPoint(temp.startX, temp.startY);
+      let toEl = findElementAtPoint(temp.currX, temp.currY, fromEl?.id);
+
+      if (fromEl && !toEl && Math.hypot(temp.currX - temp.startX, temp.currY - temp.startY) > 65) {
+        toEl = createElementData('shape', temp.currX - 80, temp.currY - 40, {
+          shapeKind: 'rect',
+          filled: STATE.shapeFilled,
+          color: STATE.activeColor,
+          text: 'Next Step'
+        });
+        STATE.elements.push(toEl);
+        renderElements();
+      }
+
+      if (fromEl && toEl && fromEl.id !== toEl.id) {
+        const midSample = temp.samples[Math.floor(temp.samples.length / 2)] || { x: temp.currX, y: temp.currY };
+        const fc = getElementCenter(fromEl);
+        const tc = getElementCenter(toEl);
+        STATE.connectors.push({
+          id: 'conn-' + Date.now(),
+          fromId: fromEl.id,
+          toId: toEl.id,
+          color: STATE.activeColor,
+          bendOffset: {
+            x: (midSample.x - (fc.x + tc.x) / 2) * 0.85,
+            y: (midSample.y - (fc.y + tc.y) / 2) * 0.85
+          }
+        });
+        renderConnectors();
+        showToast('Smart arrow snapped! Drag midpoint handle to bend.', 'success');
+      }
+    }
+
+    function getViewportWorldCenter() {
+      const rect = viewport.getBoundingClientRect();
+      return screenToWorld(rect.left + rect.width / 2, rect.top + rect.height / 2);
+    }
+
+    function toggleMeetingSidebars() {
+      document.getElementById('leftSidebar').classList.toggle('hidden');
+      document.getElementById('rightSidebar').classList.toggle('hidden');
+    }
+
+    function setupKeyboardShortcuts() {
+      window.addEventListener('keydown', (e) => {
+        if ((e.ctrlKey || e.metaKey) && e.key.toLowerCase() === 'z') {
+          e.preventDefault();
+          undoLastAction();
+          return;
+        }
+        if (document.activeElement && document.activeElement.isContentEditable) return;
+        if (document.activeElement && ['INPUT', 'TEXTAREA'].includes(document.activeElement.tagName)) return;
+
+        if (e.code === 'Space' && !STATE.isSpacePressed) {
+          STATE.isSpacePressed = true;
+          viewport.style.cursor = 'grab';
+        } else if (e.key === 'Escape') {
+          STATE.polyCloudDraft = null;
+          STATE.boxCloudDraft = null;
+          tempConnectorGroup.innerHTML = '';
+          closePopovers();
+        } else if (e.key.toLowerCase() === 'v') {
+          setTool('select');
+        } else if (e.key.toLowerCase() === 'h') {
+          setTool('pan');
+        } else if (e.key.toLowerCase() === 'p') {
+          setTool('chalk');
+        } else if (e.key.toLowerCase() === 'a') {
+          setTool('arrow');
+        } else if (e.key.toLowerCase() === 'e') {
+          setTool('eraser');
+        }
+      });
+
+      window.addEventListener('keyup', (e) => {
+        if (e.code === 'Space') {
+          STATE.isSpacePressed = false;
+          updateToolUI();
+        }
+      });
+    }
+
+    function showToast(message, type = 'info') {
+      const container = document.getElementById('toastContainer');
+      const el = document.createElement('div');
+      const styles = {
+        info: 'bg-stone-900/95 border-stone-700 text-stone-100',
+        success: 'bg-emerald-950/95 border-emerald-600/60 text-emerald-100'
+      };
+      el.className = `px-3.5 py-2 rounded-xl border shadow-2xl text-xs font-medium backdrop-blur-md transition-all duration-300 ${styles[type] || styles.info}`;
+      el.textContent = message;
+      container.appendChild(el);
+      setTimeout(() => {
+        el.style.opacity = '0';
+        el.style.transform = 'translateY(-6px)';
+        setTimeout(() => el.remove(), 300);
+      }, 3000);
+    }
+
+    /**
+     * Initial Demo Board State
+     */
+    function loadInitialDemoState() {
+      STATE.strokes = [];
+      STATE.undoStack = [];
+
+      const headerNote = createElementData('note', 90, 58, {
+        color: '#fde047',
+        text: 'LECTURE & SYNC BOARD v2 — Select any shape or cloud for 8-point resize handles'
+      });
+      headerNote.w = 480;
+      headerNote.h = 56;
+
+      const elena = createElementData('attendee', 95, 145, {
+        attendeeId: 'att-1',
+        name: 'Dr. Elena Vance',
+        role: 'Product Lead',
+        email: 'elena.vance@chalkflow.io',
+        initials: 'EV',
+        badgeColor: 'bg-sky-600'
+      });
+
+      const marcus = createElementData('attendee', 95, 325, {
+        attendeeId: 'att-2',
+        name: 'Marcus Chen',
+        role: 'Systems Architect',
+        email: 'marcus.chen@chalkflow.io',
+        initials: 'MC',
+        badgeColor: 'bg-amber-600'
+      });
+
+      const cloud = createElementData('cloud', 310, 140, {
+        color: '#7dd3fc',
+        text: 'Click me to stretch with 8 handles, or try Free-Click Cloud!'
+      });
+
+      const wfStart = createElementData('shape', 595, 105, {
+        shapeKind: 'rect',
+        filled: true,
+        color: '#86efac',
+        text: '1. Meeting Transcribed'
+      });
+
+      const wfDecision = createElementData('shape', 618, 245, {
+        shapeKind: 'diamond',
+        filled: true,
+        color: '#fde047',
+        text: 'Needs Owner?'
+      });
+      wfDecision.w = 130;
+      wfDecision.h = 130;
+
+      const wfBranchLeft = createElementData('shape', 455, 415, {
+        shapeKind: 'rect',
+        filled: true,
+        color: '#7dd3fc',
+        text: 'Assign & Send .ICS'
+      });
+
+      const wfBranchRight = createElementData('shape', 735, 410, {
+        shapeKind: 'star',
+        filled: true,
+        color: '#fda4af',
+        text: 'Save to Notebook'
+      });
+      wfBranchRight.w = 140;
+      wfBranchRight.h = 130;
+
+      const pinSticker = createElementData('sticker', 565, 88, {
+        emoji: '📌',
+        label: 'Workflow'
+      });
+
+      STATE.elements = [headerNote, elena, marcus, cloud, wfStart, wfDecision, wfBranchLeft, wfBranchRight, pinSticker];
+
+      STATE.connectors = [
+        { id: 'conn-1', fromId: wfStart.id, toId: wfDecision.id, color: '#86efac', bendOffset: { x: 0, y: 0 } },
+        { id: 'conn-2', fromId: wfDecision.id, toId: wfBranchLeft.id, color: '#7dd3fc', bendOffset: { x: -35, y: -15 } },
+        { id: 'conn-3', fromId: wfDecision.id, toId: wfBranchRight.id, color: '#fda4af', bendOffset: { x: 40, y: -15 } }
+      ];
+
+      // Add sample chalk underline stroke
+      STATE.strokes.push({
+        id: 'str-demo-1',
+        surface: 'chalkboard',
+        tool: 'underline',
+        color: '#fde047',
+        width: 4.5,
+        alpha: 0.9,
+        points: [{ x: 96, y: 112 }, { x: 540, y: 112 }]
+      });
+
+      redrawAllStrokes();
+      renderElements();
+      renderConnectors();
+      updateWorldTransform();
+    }
+
+    function resetDemoBoard() {
+      STATE.assignedTasks = [];
+      STATE.selectedElementId = null;
+      TAKEAWAYS.forEach(t => t.onBoard = false);
+      renderTakeawaysSidebar();
+      updateAssignedLogSidebar();
+      resetViewport();
+      loadInitialDemoState();
+      showToast('ChalkFlow v2 demo reset', 'info');
+    }
+  </script>
+
+</body></html>

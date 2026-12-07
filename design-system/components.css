@@ -1,0 +1,162 @@
+/* ==========================================================================
+   ChalkFlow Design System — Components
+   Requires tokens.css. Class prefix: .cf-
+   ========================================================================== */
+
+/* ---- Base --------------------------------------------------------------- */
+.cf-root, .cf-root * { box-sizing: border-box; }
+.cf-root {
+  font-family: var(--cf-font-ui);
+  background: var(--cf-bg-app);
+  color: var(--cf-text);
+  -webkit-font-smoothing: antialiased;
+}
+
+/* ---- Surfaces ----------------------------------------------------------- */
+.chalkboard-surface {
+  background-color: var(--cf-chalkboard);
+  background-image:
+    radial-gradient(rgba(255, 255, 255, 0.04) 1px, transparent 0),
+    radial-gradient(rgba(255, 255, 255, 0.025) 1px, transparent 0),
+    radial-gradient(ellipse at 35% 28%, var(--cf-chalkboard-light) 0%, var(--cf-chalkboard-dark) 100%);
+  background-size: 26px 26px, 41px 41px, 100% 100%;
+  background-position: 0 0, 14px 19px, 0 0;
+}
+.oak-frame {
+  border: 12px solid var(--cf-oak-base);
+  border-image: linear-gradient(135deg, var(--cf-oak-1) 0%, var(--cf-oak-2) 48%, var(--cf-oak-3) 100%) 1;
+  box-shadow: inset 0 0 36px rgba(0, 0, 0, 0.8), 0 18px 46px rgba(0, 0, 0, 0.72), 0 0 0 2px var(--cf-oak-edge);
+}
+.notebook-surface {
+  background-color: var(--cf-paper);
+  background-image:
+    linear-gradient(90deg, transparent 78px, var(--cf-paper-margin) 78px, var(--cf-paper-margin) 80px, transparent 80px),
+    repeating-linear-gradient(180deg, transparent 0px, transparent 31px, var(--cf-paper-rule) 31px, var(--cf-paper-rule) 32px);
+}
+.notebook-frame {
+  border: 1px solid var(--cf-paper-edge);
+  border-left: 28px solid var(--cf-binding);
+  border-radius: 6px 16px 16px 6px;
+  box-shadow: inset 14px 0 24px rgba(0, 0, 0, 0.08), 6px 12px 32px rgba(0, 0, 0, 0.6),
+              3px 3px 0 var(--cf-paper-stack-1), 6px 6px 0 var(--cf-paper-stack-2);
+}
+
+/* ---- Handwriting -------------------------------------------------------- */
+.chalk-text    { font-family: var(--cf-font-chalk); letter-spacing: 0.015em; text-shadow: 0 1px 1px rgba(0, 0, 0, 0.45); }
+.notebook-text { font-family: var(--cf-font-ink); letter-spacing: 0.01em; }
+.editable-area { user-select: text; outline: none; cursor: text; word-break: break-word; }
+
+/* ---- Scrollbar ---------------------------------------------------------- */
+.thin-scroll::-webkit-scrollbar { width: 5px; height: 5px; }
+.thin-scroll::-webkit-scrollbar-track { background: transparent; }
+.thin-scroll::-webkit-scrollbar-thumb { background: rgba(255, 255, 255, 0.16); border-radius: var(--cf-radius-full); }
+
+/* ---- Buttons ------------------------------------------------------------ */
+.cf-btn {
+  display: inline-flex; align-items: center; gap: 6px;
+  padding: 6px 10px; border-radius: var(--cf-radius-md);
+  font: 500 var(--cf-text-md)/1.2 var(--cf-font-ui);
+  background: var(--cf-bg-card-hover); color: var(--cf-text-2);
+  border: 1px solid var(--cf-border-strong);
+  cursor: pointer; transition: background var(--cf-dur) var(--cf-ease), color var(--cf-dur), border-color var(--cf-dur);
+  white-space: nowrap;
+}
+.cf-btn:hover { background: var(--cf-border-strong); }
+.cf-btn:focus-visible { outline: 2px solid var(--cf-accent); outline-offset: 2px; }
+.cf-btn--ghost   { background: transparent; border-color: transparent; color: var(--cf-text-muted); }
+.cf-btn--ghost:hover { background: rgba(255, 255, 255, 0.08); color: var(--cf-text); }
+.cf-btn--accent  { background: var(--cf-accent-soft); color: var(--cf-accent-text); border-color: var(--cf-accent-line); }
+.cf-btn--accent:hover { background: rgba(245, 158, 11, 0.28); }
+.cf-btn--primary { background: var(--cf-success); color: #fff; border-color: transparent; font-weight: 600; box-shadow: var(--cf-shadow-lg); }
+.cf-btn--primary:hover { background: var(--cf-success-hover); }
+.cf-btn--danger  { background: var(--cf-danger-soft); color: #fecdd3; border-color: var(--cf-danger-line); font-weight: 600; }
+.cf-btn--danger:hover { background: rgba(225, 29, 72, 0.4); }
+.cf-btn--sm { padding: 3px 8px; font-size: var(--cf-text-sm); }
+.cf-btn--icon { padding: 6px; }
+
+/* Tool button (floating chalk tray) */
+.cf-tool {
+  padding: 8px; border-radius: var(--cf-radius-lg); color: var(--cf-text-3);
+  border: 1px solid transparent; background: transparent; cursor: pointer;
+}
+.cf-tool:hover { background: rgba(255, 255, 255, 0.10); }
+.cf-tool.is-active { background: var(--cf-accent-soft); color: var(--cf-accent-text); border-color: rgba(251, 191, 36, 0.5); }
+
+/* ---- Segmented control (Chalkboard / Notebook switch) ------------------- */
+.cf-segment { display: inline-flex; background: var(--cf-bg-inset); padding: 4px; border-radius: var(--cf-radius-lg); border: 1px solid var(--cf-border); box-shadow: inset 0 2px 4px rgba(0,0,0,0.3); }
+.cf-segment > button { display: inline-flex; align-items: center; gap: 6px; padding: 6px 14px; border-radius: var(--cf-radius-md); font: 500 var(--cf-text-md) var(--cf-font-ui); color: var(--cf-text-muted); background: transparent; border: 1px solid transparent; cursor: pointer; }
+.cf-segment > button:hover { color: var(--cf-text-2); }
+.cf-segment > button.is-board    { background: #23382f; color: #d1fae5; border-color: rgba(5, 150, 105, 0.4); }
+.cf-segment > button.is-notebook { background: #fef3c7; color: #1c1917; border-color: #fcd34d; }
+
+/* ---- Panels, popovers, modals ------------------------------------------- */
+.cf-panel   { background: var(--cf-bg-panel); border-color: var(--cf-border); }
+.cf-glass   { background: rgba(27, 30, 35, 0.95); backdrop-filter: var(--cf-blur-glass); border: 1px solid rgba(68, 64, 60, 0.9); border-radius: var(--cf-radius-xl); box-shadow: var(--cf-shadow-2xl); }
+.cf-hud     { background: rgba(0, 0, 0, 0.5); backdrop-filter: blur(12px); border: 1px solid var(--cf-border-glass); border-radius: var(--cf-radius-lg); box-shadow: var(--cf-shadow-lg); }
+.cf-modal-backdrop { position: fixed; inset: 0; z-index: 60; background: rgba(0, 0, 0, 0.7); backdrop-filter: blur(4px); display: flex; align-items: center; justify-content: center; padding: 16px; }
+.cf-modal   { background: var(--cf-bg-modal); border: 1px solid var(--cf-border-strong); border-radius: var(--cf-radius-xl); box-shadow: var(--cf-shadow-2xl); color: var(--cf-text); padding: 20px; width: 100%; max-width: 480px; }
+
+/* ---- Eyebrow / labels --------------------------------------------------- */
+.cf-eyebrow { font: 600 var(--cf-text-xs) var(--cf-font-ui); text-transform: uppercase; letter-spacing: var(--cf-tracking-eyebrow); color: var(--cf-text-muted); }
+.cf-hint    { font-size: var(--cf-text-sm); color: var(--cf-text-muted); }
+
+/* ---- Cards (drawer list items) ------------------------------------------ */
+.cf-card { padding: 10px; border-radius: var(--cf-radius-lg); background: rgba(28, 25, 23, 0.9); border: 1px solid var(--cf-border); transition: background var(--cf-dur), border-color var(--cf-dur); }
+.cf-card:hover { background: var(--cf-bg-card-hover); border-color: #57534e; }
+.cf-card.is-active { border-color: var(--cf-accent-line); background: rgba(245, 158, 11, 0.08); }
+
+/* ---- Tags & chips ------------------------------------------------------- */
+.cf-tag  { display: inline-block; font: 600 var(--cf-text-xs) var(--cf-font-ui); padding: 2px 6px; border-radius: var(--cf-radius-sm); background: rgba(245, 158, 11, 0.15); color: var(--cf-accent-text); border: 1px solid rgba(245, 158, 11, 0.3); }
+.cf-chip { display: inline-block; font: 500 var(--cf-text-sm) var(--cf-font-mono); padding: 2px 8px; border-radius: var(--cf-radius-full); background: var(--cf-success-soft); color: var(--cf-success-text); border: 1px solid var(--cf-success-line); }
+.cf-tag--muted { background: rgba(255,255,255,0.06); color: var(--cf-text-muted); border-color: var(--cf-border-strong); }
+
+/* ---- Inputs ------------------------------------------------------------- */
+.cf-input { width: 100%; background: var(--cf-bg-card); border: 1px solid var(--cf-border-strong); border-radius: var(--cf-radius-md); padding: 6px 10px; font: var(--cf-text-md) var(--cf-font-ui); color: var(--cf-text); }
+.cf-input::placeholder { color: var(--cf-text-faint); }
+.cf-input:focus { outline: none; border-color: var(--cf-accent); }
+
+/* ---- Avatars & swatches ------------------------------------------------- */
+.cf-avatar { width: 32px; height: 32px; border-radius: var(--cf-radius-full); display: inline-flex; align-items: center; justify-content: center; font: 700 var(--cf-text-md) var(--cf-font-ui); color: #fff; box-shadow: var(--cf-shadow-sm); }
+.cf-swatch { width: 20px; height: 20px; border-radius: var(--cf-radius-full); border: none; cursor: pointer; transition: transform var(--cf-dur); }
+.cf-swatch:hover { transform: scale(1.1); }
+.cf-swatch.is-active { transform: scale(1.25); box-shadow: 0 0 0 2px var(--cf-bg-raised), 0 0 0 4px var(--cf-accent); }
+
+/* ---- Project tab strip (open tabs) -------------------------------------- */
+.cf-tabbar { display: flex; align-items: flex-end; gap: 2px; height: var(--cf-tabbar-h); padding: 0 8px; background: var(--cf-bg-inset); border-bottom: 1px solid var(--cf-border); overflow-x: auto; overflow-y: hidden; }
+.cf-tabbar::-webkit-scrollbar { height: 0; }
+.cf-tab {
+  position: relative; display: inline-flex; align-items: center; gap: 8px; flex-shrink: 0;
+  height: 30px; max-width: 220px; padding: 0 8px 0 12px;
+  border-radius: var(--cf-radius-md) var(--cf-radius-md) 0 0;
+  font: 500 var(--cf-text-md) var(--cf-font-ui); color: var(--cf-text-muted);
+  background: transparent; border: 1px solid transparent; border-bottom: none; cursor: pointer;
+}
+.cf-tab:hover { background: rgba(255, 255, 255, 0.04); color: var(--cf-text-2); }
+.cf-tab.is-active { background: var(--cf-bg-panel); color: var(--cf-text); border-color: var(--cf-border); }
+.cf-tab.is-active::after { content: ''; position: absolute; left: 10px; right: 10px; top: -1px; height: 2px; border-radius: 2px; background: var(--cf-accent); }
+.cf-tab__dot { width: 7px; height: 7px; border-radius: var(--cf-radius-full); flex-shrink: 0; }
+.cf-tab__label { overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
+.cf-tab__close { width: 18px; height: 18px; display: inline-flex; align-items: center; justify-content: center; border-radius: var(--cf-radius-sm); color: var(--cf-text-faint); font-size: 13px; line-height: 1; }
+.cf-tab__close:hover { background: rgba(255, 255, 255, 0.12); color: var(--cf-text); }
+.cf-tab--new { padding: 0 10px; color: var(--cf-text-muted); font-size: 16px; }
+
+/* ---- Canvas interaction affordances ------------------------------------- */
+.resize-handle { position: absolute; width: 11px; height: 11px; background: var(--cf-accent); border: 2px solid #18181b; border-radius: 3px; z-index: 40; box-shadow: var(--cf-shadow-sm); transition: transform var(--cf-dur-fast) var(--cf-ease); }
+.resize-handle:hover { transform: scale(1.25); background: #ffffff; }
+.rh-nw { top: -6px; left: -6px; cursor: nwse-resize; }
+.rh-n  { top: -6px; left: calc(50% - 5.5px); cursor: ns-resize; }
+.rh-ne { top: -6px; right: -6px; cursor: nesw-resize; }
+.rh-e  { top: calc(50% - 5.5px); right: -6px; cursor: ew-resize; }
+.rh-se { bottom: -6px; right: -6px; cursor: nwse-resize; }
+.rh-s  { bottom: -6px; left: calc(50% - 5.5px); cursor: ns-resize; }
+.rh-sw { bottom: -6px; left: -6px; cursor: nesw-resize; }
+.rh-w  { top: calc(50% - 5.5px); left: -6px; cursor: ew-resize; }
+
+.board-item-hover { transition: box-shadow 0.14s ease, outline 0.14s ease; }
+.board-item-hover:hover { outline: 2px solid rgba(56, 189, 248, 0.85); outline-offset: 3px; box-shadow: 0 0 18px var(--cf-select-glow); }
+.connector-hit-path:hover + .connector-visible-path { stroke-width: 3.4px; filter: drop-shadow(0 0 6px rgba(56, 189, 248, 0.85)); }
+.arrow-node-group:hover .arrow-node-visual { stroke-width: 3px; filter: drop-shadow(0 0 6px rgba(251, 191, 36, 0.9)); }
+
+/* ---- Toasts ------------------------------------------------------------- */
+.cf-toast { padding: 10px 14px; border-radius: var(--cf-radius-lg); border: 1px solid rgba(245, 158, 11, 0.5); background: rgba(28, 25, 23, 0.95); color: #fef3c7; font: 500 var(--cf-text-md) var(--cf-font-ui); box-shadow: var(--cf-shadow-2xl); }
+.cf-toast--success { border-color: rgba(16, 185, 129, 0.6); background: rgba(2, 44, 34, 0.95); color: #d1fae5; }

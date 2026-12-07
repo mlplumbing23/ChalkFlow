@@ -1,0 +1,134 @@
+/* ==========================================================================
+   ChalkFlow Design System — Tokens
+   Extracted from the v1 → v5.1 prototypes (archive/). Every value here was
+   in use in the prototypes; this file just names them.
+   ========================================================================== */
+
+:root {
+  /* ---- App chrome (dark, warm-stone UI around the surfaces) ------------- */
+  --cf-bg-app:          #121417;  /* body / window */
+  --cf-bg-well:         #101215;  /* area the framed surface sits in */
+  --cf-bg-panel:        #181b20;  /* header, drawers */
+  --cf-bg-panel-sunken: #14171b;  /* drawer footers, input trays */
+  --cf-bg-inset:        #0f1114;  /* segmented controls */
+  --cf-bg-raised:       #1b1e23;  /* floating toolbar, context menu */
+  --cf-bg-popover:      #1e2228;  /* tool popovers */
+  --cf-bg-modal:        #1c2026;  /* dialogs */
+  --cf-bg-card:         #1c1917;  /* stone-900 list cards */
+  --cf-bg-card-hover:   #292524;  /* stone-800 */
+
+  --cf-border:          #292524;  /* stone-800 — default hairline */
+  --cf-border-strong:   #44403c;  /* stone-700 — inputs, popovers */
+  --cf-border-glass:    rgba(255, 255, 255, 0.10);
+
+  --cf-text:            #f5f5f4;  /* stone-100 */
+  --cf-text-2:          #e7e5e4;  /* stone-200 */
+  --cf-text-3:          #d6d3d1;  /* stone-300 */
+  --cf-text-muted:      #a8a29e;  /* stone-400 */
+  --cf-text-faint:      #78716c;  /* stone-500 */
+
+  /* ---- Semantic accents -------------------------------------------------- */
+  --cf-accent:          #fbbf24;  /* amber-400 — active tool, focus, handles */
+  --cf-accent-text:     #fcd34d;  /* amber-300 */
+  --cf-accent-soft:     rgba(245, 158, 11, 0.18);
+  --cf-accent-line:     rgba(245, 158, 11, 0.45);
+
+  --cf-success:         #059669;  /* emerald-600 — primary confirm */
+  --cf-success-hover:   #10b981;
+  --cf-success-text:    #6ee7b7;
+  --cf-success-soft:    rgba(16, 185, 129, 0.15);
+  --cf-success-line:    rgba(16, 185, 129, 0.35);
+
+  --cf-danger:          #e11d48;  /* rose-600 */
+  --cf-danger-text:     #fda4af;
+  --cf-danger-soft:     rgba(225, 29, 72, 0.25);
+  --cf-danger-line:     rgba(244, 63, 94, 0.5);
+
+  --cf-select:          #38bdf8;  /* sky-400 — hover / selection glow */
+  --cf-select-glow:     rgba(56, 189, 248, 0.32);
+
+  /* ---- Surface: Lecture Chalkboard -------------------------------------- */
+  --cf-chalkboard:       #1b2a24;
+  --cf-chalkboard-light: rgba(49, 82, 68, 0.45);
+  --cf-chalkboard-dark:  rgba(16, 28, 23, 0.96);
+  --cf-oak-1:            #7c512b;
+  --cf-oak-2:            #4b2e15;
+  --cf-oak-3:            #6d4523;
+  --cf-oak-base:         #5e3b1e;
+  --cf-oak-edge:         #2b180a;
+
+  /* ---- Surface: Ruled Notebook ------------------------------------------ */
+  --cf-paper:            #faf6ed;
+  --cf-paper-margin:     #e5989b;
+  --cf-paper-rule:       #cddae8;
+  --cf-paper-edge:       #cbbba0;
+  --cf-paper-stack-1:    #e6dec8;
+  --cf-paper-stack-2:    #d5ccb4;
+  --cf-binding:          #292725;
+  --cf-tab-active:       #78350f;  /* amber-900 notebook tab */
+
+  /* ---- Drawing palettes -------------------------------------------------- */
+  --cf-chalk-white:    #f8fafc;
+  --cf-chalk-yellow:   #fde047;
+  --cf-chalk-sky:      #7dd3fc;
+  --cf-chalk-coral:    #fda4af;
+  --cf-chalk-mint:     #86efac;
+  --cf-chalk-lavender: #d8b4fe;
+
+  --cf-ink-black:   #1e293b;
+  --cf-ink-cobalt:  #1d4ed8;
+  --cf-ink-crimson: #dc2626;
+  --cf-ink-emerald: #047857;
+  --cf-ink-purple:  #6d28d9;
+
+  --cf-hl-yellow: #fef08a;
+  --cf-hl-pink:   #f9a8d4;
+  --cf-hl-lime:   #bef264;
+  --cf-hl-cyan:   #67e8f9;
+  --cf-hl-orange: #fdba74;
+
+  /* ---- Typography -------------------------------------------------------- */
+  --cf-font-ui:     'Inter', -apple-system, BlinkMacSystemFont, 'Segoe UI', sans-serif;
+  --cf-font-chalk:  'Patrick Hand', 'Comic Sans MS', cursive;
+  --cf-font-ink:    'Caveat', 'Segoe Print', cursive;
+  --cf-font-mono:   ui-monospace, 'Cascadia Code', Consolas, monospace;
+
+  --cf-text-2xs: 9px;   /* micro meta (timestamps on cards) */
+  --cf-text-xs:  10px;  /* tags, eyebrow labels (uppercase + tracking) */
+  --cf-text-sm:  11px;  /* hints, secondary lines */
+  --cf-text-md:  12px;  /* default UI text, buttons */
+  --cf-text-lg:  14px;  /* titles in dialogs */
+  --cf-tracking-eyebrow: 0.05em;
+
+  /* ---- Shape ------------------------------------------------------------- */
+  --cf-radius-sm:   4px;   /* tags */
+  --cf-radius-md:   8px;   /* header buttons, inputs */
+  --cf-radius-lg:   12px;  /* cards, tool buttons, frame */
+  --cf-radius-xl:   16px;  /* popovers, toolbar, modals */
+  --cf-radius-full: 999px; /* avatars, swatches, chips */
+
+  --cf-space-1: 4px;
+  --cf-space-2: 8px;
+  --cf-space-3: 12px;
+  --cf-space-4: 16px;
+  --cf-space-5: 20px;
+
+  /* ---- Elevation --------------------------------------------------------- */
+  --cf-shadow-sm:   0 1px 4px rgba(0, 0, 0, 0.5);
+  --cf-shadow-lg:   0 10px 15px -3px rgba(0, 0, 0, 0.4), 0 4px 6px -4px rgba(0, 0, 0, 0.4);
+  --cf-shadow-2xl:  0 25px 50px -12px rgba(0, 0, 0, 0.6);
+  --cf-blur-glass:  blur(24px);
+
+  /* ---- Motion ------------------------------------------------------------ */
+  --cf-ease:         ease;
+  --cf-dur-fast:     100ms;
+  --cf-dur:          150ms;
+  --cf-dur-slow:     300ms;
+
+  /* ---- Layout ------------------------------------------------------------ */
+  --cf-header-h:     52px;
+  --cf-tabbar-h:     36px;
+  --cf-drawer-w:     240px;
+  --cf-drawer-w-lg:  256px;
+  --cf-projects-w:   320px;
+}
