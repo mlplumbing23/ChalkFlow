@@ -1,0 +1,1866 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="UTF-8">
+<meta name="viewport" content="width=device-width, initial-scale=1.0">
+<title>ChalkFlow — Collaborative Chalkboard & Personal Notebook</title>
+<link rel="preconnect" href="https://fonts.googleapis.com">
+<link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
+<link href="https://fonts.googleapis.com/css2?family=Caveat:wght@500;700&family=Inter:wght@400;500;600;700&family=Patrick+Hand&display=swap" rel="stylesheet">
+<style>
+  :root {
+    --wood-dark: #4a2e16;
+    --wood-mid: #6e4726;
+    --wood-light: #8d5d34;
+    --board-bg: #1e3329;
+    --board-edge: #14241c;
+    --paper-bg: #faf6eb;
+    --paper-line: #cddae8;
+    --paper-margin: #e5989b;
+    --ui-panel: rgba(25, 28, 32, 0.92);
+    --ui-border: rgba(255, 255, 255, 0.14);
+    --accent: #f4a261;
+  }
+
+  * {
+    box-sizing: border-box;
+    user-select: none;
+  }
+
+  body, html {
+    margin: 0;
+    padding: 0;
+    width: 100%;
+    height: 100%;
+    overflow: hidden;
+    font-family: 'Inter', -apple-system, BlinkMacSystemFont, sans-serif;
+    background: #141619;
+    color: #f1f5f9;
+  }
+
+  /* Top Navigation Bar */
+  #topbar {
+    position: fixed;
+    top: 0;
+    left: 0;
+    right: 0;
+    height: 54px;
+    background: #181b20;
+    border-bottom: 1px solid #2d323b;
+    display: flex;
+    align-items: center;
+    justify-content: space-between;
+    padding: 0 16px;
+    z-index: 100;
+    box-shadow: 0 4px 16px rgba(0,0,0,0.4);
+  }
+
+  .brand {
+    display: flex;
+    align-items: center;
+    gap: 10px;
+    font-weight: 700;
+    font-size: 16px;
+    letter-spacing: -0.02em;
+  }
+
+  .brand-badge {
+    background: linear-gradient(135deg, #2a4738, #1b3025);
+    border: 1px solid #4d7c63;
+    color: #e9f5ee;
+    padding: 4px 9px;
+    border-radius: 6px;
+    font-family: 'Patrick Hand', cursive;
+    font-size: 17px;
+  }
+
+  /* Surface Switcher */
+  .mode-switcher {
+    display: flex;
+    background: #0f1115;
+    padding: 4px;
+    border-radius: 10px;
+    border: 1px solid #2c313a;
+    gap: 4px;
+  }
+
+  .mode-btn {
+    border: none;
+    background: transparent;
+    color: #94a3b8;
+    padding: 6px 14px;
+    border-radius: 7px;
+    font-size: 13px;
+    font-weight: 600;
+    cursor: pointer;
+    display: flex;
+    align-items: center;
+    gap: 7px;
+    transition: all 0.2s ease;
+  }
+
+  .mode-btn.active {
+    background: #2b313c;
+    color: #ffffff;
+    box-shadow: 0 2px 6px rgba(0,0,0,0.35);
+  }
+
+  .mode-btn.active[data-mode="chalkboard"] {
+    background: #233d31;
+    color: #d8f3dc;
+    border: 1px solid #406b57;
+  }
+
+  .mode-btn.active[data-mode="notebook"] {
+    background: #f5eedc;
+    color: #2b2620;
+  }
+
+  .top-actions {
+    display: flex;
+    align-items: center;
+    gap: 8px;
+  }
+
+  .action-chip {
+    background: #232730;
+    border: 1px solid #353b47;
+    color: #e2e8f0;
+    padding: 6px 11px;
+    border-radius: 7px;
+    font-size: 12px;
+    font-weight: 500;
+    cursor: pointer;
+    display: flex;
+    align-items: center;
+    gap: 6px;
+    transition: 0.15s;
+  }
+
+  .action-chip:hover {
+    background: #2e3440;
+  }
+
+  .action-chip.active-toggle {
+    border-color: #f4a261;
+    color: #f4a261;
+    background: rgba(244, 162, 97, 0.12);
+  }
+
+  /* Main Workspace Frame */
+  #workspace {
+    position: fixed;
+    top: 54px;
+    left: 0;
+    right: 0;
+    bottom: 0;
+    display: flex;
+    align-items: center;
+    justify-content: center;
+    padding: 16px;
+    background: radial-gradient(circle at center, #23272e 0%, #121417 100%);
+  }
+
+  /* Realistic Oak Frame (Chalkboard Mode) */
+  #board-frame {
+    position: relative;
+    width: 100%;
+    height: 100%;
+    border-radius: 12px;
+    transition: all 0.35s cubic-bezier(0.22, 1, 0.36, 1);
+    overflow: hidden;
+  }
+
+  #board-frame.chalkboard-style {
+    border: 16px solid var(--wood-mid);
+    border-image: linear-gradient(135deg, #7c512b 0%, #4e3016 50%, #6d4523 100%) 1;
+    box-shadow:
+      inset 0 0 38px rgba(0, 0, 0, 0.78),
+      0 20px 50px rgba(0, 0, 0, 0.75),
+      0 0 0 2px #2f1b0b;
+    background-color: var(--board-bg);
+    background-image:
+      radial-gradient(rgba(255,255,255,0.035) 1px, transparent 0),
+      radial-gradient(rgba(255,255,255,0.025) 1px, transparent 0),
+      radial-gradient(ellipse at 35% 30%, rgba(56, 94, 76, 0.38) 0%, rgba(18, 33, 26, 0.92) 100%);
+    background-size: 24px 24px, 37px 37px, 100% 100%;
+    background-position: 0 0, 13px 17px, 0 0;
+  }
+
+  /* Personal Ruled Notebook Mode */
+  #board-frame.notebook-style {
+    max-width: 1280px;
+    border-radius: 6px 16px 16px 6px;
+    border: 1px solid #cbbba0;
+    border-left: 34px solid #2b2927;
+    box-shadow:
+      inset 14px 0 24px rgba(0,0,0,0.08),
+      8px 14px 36px rgba(0,0,0,0.65),
+      3px 3px 0 #e6dec8,
+      6px 6px 0 #d5ccb4;
+    background-color: var(--paper-bg);
+  }
+
+  /* Notebook Spiral Rings Overlay */
+  #spiral-binding {
+    display: none;
+    position: absolute;
+    left: 6px;
+    top: 24px;
+    bottom: 24px;
+    width: 28px;
+    z-index: 45;
+    flex-direction: column;
+    justify-content: space-between;
+    pointer-events: none;
+  }
+
+  #board-frame.notebook-style #spiral-binding {
+    display: flex;
+  }
+
+  .spiral-ring {
+    width: 26px;
+    height: 10px;
+    border-radius: 6px;
+    background: linear-gradient(180deg, #64748b 0%, #e2e8f0 45%, #334155 100%);
+    box-shadow: 0 2px 3px rgba(0,0,0,0.45);
+  }
+
+  /* Project Tabs on Notebook */
+  #notebook-tabs {
+    display: none;
+    position: absolute;
+    top: 14px;
+    right: 20px;
+    z-index: 45;
+    gap: 6px;
+  }
+
+  #board-frame.notebook-style #notebook-tabs {
+    display: flex;
+  }
+
+  .nb-tab {
+    padding: 5px 13px;
+    border-radius: 8px 8px 0 0;
+    font-size: 12px;
+    font-weight: 600;
+    cursor: pointer;
+    border: 1px solid #cbbba0;
+    background: #ebe3cf;
+    color: #5c5346;
+    box-shadow: 0 2px 4px rgba(0,0,0,0.08);
+  }
+
+  .nb-tab.active {
+    background: #faf6eb;
+    color: #1e293b;
+    border-bottom: 2px solid #e76f51;
+  }
+
+  /* Infinite Canvas Viewport */
+  #canvas-viewport {
+    position: absolute;
+    inset: 0;
+    overflow: hidden;
+    cursor: crosshair;
+  }
+
+  #infinite-world {
+    position: absolute;
+    top: 0;
+    left: 0;
+    width: 4000px;
+    height: 3000px;
+    transform-origin: 0 0;
+  }
+
+  /* Notebook Ruled Lines inside Infinite World */
+  #board-frame.notebook-style #infinite-world {
+    background-image:
+      linear-gradient(90deg, transparent 88px, var(--paper-margin) 88px, var(--paper-margin) 90px, transparent 90px),
+      repeating-linear-gradient(180deg, transparent 0px, transparent 31px, var(--paper-line) 31px, var(--paper-line) 32px);
+  }
+
+  #drawing-canvas, #arrow-svg {
+    position: absolute;
+    top: 0;
+    left: 0;
+    width: 4000px;
+    height: 3000px;
+  }
+
+  #arrow-svg {
+    pointer-events: none;
+    z-index: 15;
+  }
+
+  #objects-layer {
+    position: absolute;
+    top: 0;
+    left: 0;
+    width: 4000px;
+    height: 3000px;
+    z-index: 20;
+    pointer-events: none;
+  }
+
+  /* Draggable & Editable Board Items */
+  .board-item {
+    position: absolute;
+    pointer-events: auto;
+    cursor: grab;
+    transition: box-shadow 0.15s ease, transform 0.08s ease;
+  }
+
+  .board-item:active {
+    cursor: grabbing;
+  }
+
+  .board-item.selected {
+    outline: 2px dashed #f4a261;
+    outline-offset: 4px;
+  }
+
+  /* Workflow Shape Nodes */
+  .shape-node {
+    min-width: 140px;
+    min-height: 76px;
+    padding: 12px 16px;
+    display: flex;
+    align-items: center;
+    justify-content: center;
+    text-align: center;
+    position: relative;
+  }
+
+  .shape-node .shape-bg {
+    position: absolute;
+    inset: 0;
+    z-index: 1;
+    pointer-events: none;
+  }
+
+  /* Text Always Comes to Front */
+  .shape-node .node-text {
+    position: relative;
+    z-index: 5;
+    width: 100%;
+    outline: none;
+    font-family: 'Patrick Hand', cursive;
+    font-size: 20px;
+    line-height: 1.25;
+    word-break: break-word;
+    cursor: text;
+  }
+
+  .shape-rect .shape-bg {
+    border-radius: 8px;
+  }
+
+  .shape-circle .shape-bg {
+    border-radius: 999px;
+  }
+
+  .shape-diamond {
+    min-width: 130px;
+    min-height: 130px;
+  }
+  .shape-diamond .shape-bg {
+    transform: rotate(45deg) scale(0.74);
+    border-radius: 10px;
+  }
+
+  .shape-cloud .shape-bg {
+    border-radius: 42px;
+  }
+
+  /* Attendee Chip on Board */
+  .attendee-pin {
+    display: flex;
+    align-items: center;
+    gap: 10px;
+    padding: 8px 14px 8px 9px;
+    border-radius: 999px;
+    background: rgba(255, 255, 255, 0.12);
+    backdrop-filter: blur(6px);
+    border: 2px solid rgba(255, 255, 255, 0.45);
+    color: #fff;
+    box-shadow: 0 6px 16px rgba(0,0,0,0.3);
+  }
+
+  #board-frame.notebook-style .attendee-pin {
+    background: #ffffff;
+    border-color: #334155;
+    color: #0f172a;
+    box-shadow: 0 4px 12px rgba(0,0,0,0.12);
+  }
+
+  .avatar-circle {
+    width: 30px;
+    height: 30px;
+    border-radius: 50%;
+    display: flex;
+    align-items: center;
+    justify-content: center;
+    font-weight: 700;
+    font-size: 12px;
+    color: #fff;
+    flex-shrink: 0;
+  }
+
+  .attendee-pin .pin-meta {
+    display: flex;
+    flex-direction: column;
+  }
+
+  .attendee-pin .pin-name {
+    font-weight: 600;
+    font-size: 13px;
+  }
+
+  .attendee-pin .pin-role {
+    font-size: 10px;
+    opacity: 0.78;
+  }
+
+  /* Deliverable / Key Takeaway Card on Board */
+  .task-card {
+    width: 230px;
+    padding: 12px 14px;
+    border-radius: 8px;
+    background: #fef08a;
+    color: #1e293b;
+    box-shadow: 0 8px 20px rgba(0,0,0,0.32);
+    border-top: 6px solid #eab308;
+    font-family: 'Inter', sans-serif;
+  }
+
+  .task-card .task-tag {
+    font-size: 10px;
+    font-weight: 700;
+    text-transform: uppercase;
+    letter-spacing: 0.05em;
+    color: #854d0e;
+    margin-bottom: 4px;
+  }
+
+  .task-card .task-title {
+    font-family: 'Patrick Hand', cursive;
+    font-size: 18px;
+    line-height: 1.2;
+    color: #0f172a;
+    margin-bottom: 8px;
+  }
+
+  .task-card .task-footer {
+    display: flex;
+    flex-wrap: wrap;
+    gap: 5px;
+    font-size: 11px;
+    font-weight: 600;
+  }
+
+  .assigned-pill {
+    background: #1e293b;
+    color: #f8fafc;
+    padding: 2px 7px;
+    border-radius: 4px;
+  }
+
+  .due-pill {
+    background: #dc2626;
+    color: #fff;
+    padding: 2px 7px;
+    border-radius: 4px;
+  }
+
+  /* Sticker Item */
+  .sticker-item {
+    font-size: 40px;
+    filter: drop-shadow(0 4px 6px rgba(0,0,0,0.35));
+    line-height: 1;
+  }
+
+  /* Floating Meeting Panels (Left Attendees, Right Key Takeaways) */
+  .side-drawer {
+    position: absolute;
+    top: 16px;
+    bottom: 88px;
+    width: 268px;
+    background: var(--ui-panel);
+    backdrop-filter: blur(12px);
+    border: 1px solid var(--ui-border);
+    border-radius: 12px;
+    z-index: 60;
+    display: flex;
+    flex-direction: column;
+    box-shadow: 0 12px 32px rgba(0,0,0,0.45);
+    transition: transform 0.25s ease, opacity 0.25s ease;
+  }
+
+  .side-drawer.hidden {
+    opacity: 0;
+    pointer-events: none;
+    transform: translateY(8px);
+  }
+
+  #attendees-drawer {
+    left: 16px;
+  }
+
+  #takeaways-drawer {
+    right: 16px;
+  }
+
+  .drawer-header {
+    padding: 12px 14px;
+    border-bottom: 1px solid var(--ui-border);
+    display: flex;
+    align-items: center;
+    justify-content: space-between;
+  }
+
+  .drawer-header h3 {
+    margin: 0;
+    font-size: 13px;
+    font-weight: 700;
+    letter-spacing: 0.02em;
+    display: flex;
+    align-items: center;
+    gap: 6px;
+  }
+
+  .live-dot {
+    width: 8px;
+    height: 8px;
+    background: #22c55e;
+    border-radius: 50%;
+    box-shadow: 0 0 8px #22c55e;
+  }
+
+  .drawer-sub {
+    padding: 8px 14px;
+    font-size: 11px;
+    color: #94a3b8;
+    background: rgba(255,255,255,0.03);
+    border-bottom: 1px solid var(--ui-border);
+  }
+
+  .drawer-list {
+    padding: 10px;
+    overflow-y: auto;
+    flex: 1;
+    display: flex;
+    flex-direction: column;
+    gap: 8px;
+  }
+
+  .roster-card {
+    display: flex;
+    align-items: center;
+    gap: 10px;
+    padding: 8px 10px;
+    border-radius: 8px;
+    background: rgba(255,255,255,0.05);
+    border: 1px solid rgba(255,255,255,0.08);
+    cursor: grab;
+    transition: 0.15s;
+  }
+
+  .roster-card:hover {
+    background: rgba(255,255,255,0.11);
+    border-color: rgba(255,255,255,0.25);
+  }
+
+  .takeaway-item {
+    padding: 10px 11px;
+    border-radius: 8px;
+    background: rgba(255,255,255,0.05);
+    border-left: 3px solid #f4a261;
+    cursor: grab;
+    transition: 0.15s;
+  }
+
+  .takeaway-item:hover {
+    background: rgba(255,255,255,0.11);
+  }
+
+  .takeaway-badge {
+    display: inline-block;
+    font-size: 10px;
+    font-weight: 700;
+    padding: 2px 6px;
+    border-radius: 4px;
+    background: rgba(244, 162, 97, 0.2);
+    color: #f4a261;
+    margin-bottom: 5px;
+  }
+
+  .takeaway-text {
+    font-size: 12.5px;
+    line-height: 1.35;
+    color: #f1f5f9;
+  }
+
+  /* Bottom Wooden Chalk Tray / Desk Dock */
+  #bottom-tray {
+    position: absolute;
+    bottom: 12px;
+    left: 50%;
+    transform: translateX(-50%);
+    z-index: 70;
+    display: flex;
+    align-items: center;
+    gap: 8px;
+    padding: 8px 14px;
+    border-radius: 14px;
+    background: linear-gradient(180deg, #5d3a1c 0%, #3d240f 100%);
+    border: 1px solid #8c5a2e;
+    box-shadow: 0 10px 28px rgba(0,0,0,0.65), inset 0 1px 0 rgba(255,255,255,0.2);
+  }
+
+  #board-frame.notebook-style #bottom-tray {
+    background: rgba(28, 31, 38, 0.94);
+    border: 1px solid rgba(255,255,255,0.16);
+  }
+
+  .tool-btn {
+    width: 38px;
+    height: 38px;
+    border-radius: 9px;
+    border: 1px solid transparent;
+    background: rgba(255,255,255,0.07);
+    color: #f8fafc;
+    font-size: 16px;
+    cursor: pointer;
+    display: flex;
+    align-items: center;
+    justify-content: center;
+    position: relative;
+    transition: 0.15s;
+  }
+
+  .tool-btn:hover {
+    background: rgba(255,255,255,0.16);
+    transform: translateY(-2px);
+  }
+
+  .tool-btn.active {
+    background: #f4a261;
+    color: #18181b;
+    font-weight: 700;
+    box-shadow: 0 4px 12px rgba(244, 162, 97, 0.45);
+  }
+
+  .tray-divider {
+    width: 1px;
+    height: 26px;
+    background: rgba(255,255,255,0.18);
+    margin: 0 2px;
+  }
+
+  /* Chalk Stick / Ink Color Swatches */
+  .color-swatch {
+    width: 24px;
+    height: 24px;
+    border-radius: 50%;
+    border: 2px solid rgba(255,255,255,0.35);
+    cursor: pointer;
+    transition: transform 0.15s;
+  }
+
+  .color-swatch.active {
+    transform: scale(1.22);
+    border-color: #ffffff;
+    box-shadow: 0 0 0 2px #f4a261;
+  }
+
+  .fill-toggle-btn {
+    padding: 5px 9px;
+    border-radius: 7px;
+    font-size: 11px;
+    font-weight: 600;
+    border: 1px solid rgba(255,255,255,0.25);
+    background: rgba(0,0,0,0.28);
+    color: #f8fafc;
+    cursor: pointer;
+  }
+
+  /* Submenu Popover for Shapes & Stickers */
+  #sub-popover {
+    position: absolute;
+    bottom: 70px;
+    left: 50%;
+    transform: translateX(-50%);
+    background: #1e2229;
+    border: 1px solid #383f4d;
+    border-radius: 10px;
+    padding: 8px;
+    display: none;
+    gap: 6px;
+    z-index: 80;
+    box-shadow: 0 10px 25px rgba(0,0,0,0.5);
+  }
+
+  #sub-popover.open {
+    display: flex;
+  }
+
+  /* Task Assignment & Calendar Invite Modal */
+  #assign-modal-backdrop {
+    position: fixed;
+    inset: 0;
+    background: rgba(0,0,0,0.65);
+    backdrop-filter: blur(4px);
+    z-index: 200;
+    display: none;
+    align-items: center;
+    justify-content: center;
+  }
+
+  #assign-modal-backdrop.open {
+    display: flex;
+  }
+
+  .modal-card {
+    width: 420px;
+    background: #1c2026;
+    border: 1px solid #363d49;
+    border-radius: 14px;
+    padding: 20px;
+    box-shadow: 0 24px 60px rgba(0,0,0,0.7);
+  }
+
+  .modal-card h2 {
+    margin: 0 0 6px 0;
+    font-size: 17px;
+    color: #fff;
+  }
+
+  .modal-card p {
+    margin: 0 0 14px 0;
+    font-size: 12.5px;
+    color: #94a3b8;
+  }
+
+  .form-group {
+    margin-bottom: 12px;
+  }
+
+  .form-group label {
+    display: block;
+    font-size: 11.5px;
+    font-weight: 600;
+    color: #cbd5e1;
+    margin-bottom: 4px;
+  }
+
+  .form-group input, .form-group select {
+    width: 100%;
+    padding: 8px 10px;
+    border-radius: 7px;
+    border: 1px solid #3b4250;
+    background: #12151a;
+    color: #f8fafc;
+    font-size: 13px;
+  }
+
+  .modal-actions {
+    display: flex;
+    justify-content: flex-end;
+    gap: 8px;
+    margin-top: 16px;
+  }
+
+  .btn-primary {
+    background: #22c55e;
+    color: #052e16;
+    font-weight: 700;
+    border: none;
+    padding: 8px 14px;
+    border-radius: 8px;
+    cursor: pointer;
+    font-size: 13px;
+  }
+
+  .btn-secondary {
+    background: #2c323d;
+    color: #e2e8f0;
+    border: none;
+    padding: 8px 14px;
+    border-radius: 8px;
+    cursor: pointer;
+    font-size: 13px;
+  }
+
+  /* Toast Banner */
+  #toast {
+    position: fixed;
+    top: 68px;
+    left: 50%;
+    transform: translateX(-50%);
+    background: #10b981;
+    color: #042f2e;
+    font-weight: 700;
+    font-size: 13px;
+    padding: 8px 16px;
+    border-radius: 999px;
+    box-shadow: 0 8px 24px rgba(0,0,0,0.4);
+    z-index: 250;
+    opacity: 0;
+    pointer-events: none;
+    transition: opacity 0.25s;
+  }
+
+  #toast.show {
+    opacity: 1;
+  }
+
+  /* Arrow Control Handle */
+  .arrow-handle {
+    fill: #f4a261;
+    stroke: #18181b;
+    stroke-width: 2;
+    cursor: move;
+    pointer-events: auto;
+  }
+
+  /* Zoom Indicator */
+  #zoom-pill {
+    position: absolute;
+    top: 16px;
+    left: 50%;
+    transform: translateX(-50%);
+    background: rgba(15, 17, 21, 0.72);
+    border: 1px solid rgba(255,255,255,0.12);
+    padding: 4px 12px;
+    border-radius: 999px;
+    font-size: 11px;
+    color: #cbd5e1;
+    z-index: 55;
+    pointer-events: none;
+  }
+</style>
+</head>
+<body>
+
+  <!-- Top Navigation Bar -->
+  <header id="topbar">
+    <div class="brand">
+      <span class="brand-badge">ChalkFlow</span>
+      <span style="font-size:13px; color:#94a3b8; font-weight:500;">Q4 Product Sync & Workflow Board</span>
+    </div>
+
+    <div class="mode-switcher">
+      <button class="mode-btn active" data-mode="chalkboard" onclick="switchSurface('chalkboard')">
+        <span>🟩</span> Master Chalkboard
+      </button>
+      <button class="mode-btn" data-mode="notebook" onclick="switchSurface('notebook')">
+        <span>📓</span> Personal Notebook
+      </button>
+    </div>
+
+    <div class="top-actions">
+      <button class="action-chip active-toggle" id="btn-toggle-meeting" onclick="toggleMeetingPanels()">
+        🎙️ Meeting Panels
+      </button>
+      <button class="action-chip" onclick="resetCamera()">
+        🎯 Center View
+      </button>
+      <button class="action-chip" onclick="clearFreehand()">
+        🧹 Wipe Chalk
+      </button>
+    </div>
+  </header>
+
+  <div id="toast">Calendar invite (.ics) generated & assigned!</div>
+
+  <!-- Main Framed Workspace -->
+  <main id="workspace">
+    <div id="board-frame" class="chalkboard-style">
+
+      <!-- Realistic Notebook Spiral Rings -->
+      <div id="spiral-binding"></div>
+
+      <!-- Notebook Project Tabs -->
+      <div id="notebook-tabs">
+        <div class="nb-tab active" onclick="switchProjectTab(this, 'Project Alpha')">Project Alpha</div>
+        <div class="nb-tab" onclick="switchProjectTab(this, 'UX Research')">UX Research</div>
+        <div class="nb-tab" onclick="addProjectTab()">+ New Project</div>
+      </div>
+
+      <div id="zoom-pill">Pan: Space+Drag or Middle-Click • Zoom: Scroll Wheel • Snap Task onto Attendee</div>
+
+      <!-- Left Drawer: Meeting Attendees -->
+      <aside id="attendees-drawer" class="side-drawer">
+        <div class="drawer-header">
+          <h3><span class="live-dot"></span> Meeting Attendees</h3>
+          <span style="font-size:11px; color:#94a3b8;">5 Live</span>
+        </div>
+        <div class="drawer-sub">Drag an attendee onto the board to assign deliverables.</div>
+        <div class="drawer-list" id="attendees-list"></div>
+      </aside>
+
+      <!-- Right Drawer: AI Transcribed Key Takeaways -->
+      <aside id="takeaways-drawer" class="side-drawer">
+        <div class="drawer-header">
+          <h3>📝 Key Takeaways & Tasks</h3>
+          <span style="font-size:11px; color:#f4a261;">AI Live</span>
+        </div>
+        <div class="drawer-sub">Drag onto board & align near an attendee to trigger due-date invite.</div>
+        <div class="drawer-list" id="takeaways-list"></div>
+      </aside>
+
+      <!-- Infinite Pan/Zoom Canvas -->
+      <div id="canvas-viewport">
+        <div id="infinite-world">
+          <canvas id="drawing-canvas" width="4000" height="3000"></canvas>
+          <svg id="arrow-svg" viewBox="0 0 4000 3000">
+            <defs>
+              <marker id="arrowhead-chalk" markerWidth="12" markerHeight="10" refX="10" refY="5" orient="auto">
+                <path d="M 0 1 L 11 5 L 0 9 z" fill="#f8fafc" />
+              </marker>
+              <marker id="arrowhead-accent" markerWidth="12" markerHeight="10" refX="10" refY="5" orient="auto">
+                <path d="M 0 1 L 11 5 L 0 9 z" fill="#f4a261" />
+              </marker>
+              <marker id="arrowhead-ink" markerWidth="12" markerHeight="10" refX="10" refY="5" orient="auto">
+                <path d="M 0 1 L 11 5 L 0 9 z" fill="#1e293b" />
+              </marker>
+            </defs>
+            <g id="arrows-group"></g>
+            <path id="temp-arrow" d="" fill="none" stroke="#f4a261" stroke-width="3" stroke-dasharray="6,6" />
+          </svg>
+          <div id="objects-layer"></div>
+        </div>
+      </div>
+
+      <!-- Shape / Sticker Sub-Popover -->
+      <div id="sub-popover"></div>
+
+      <!-- Bottom Wooden Chalk Tray / Pen Dock -->
+      <div id="bottom-tray">
+        <button class="tool-btn active" data-tool="select" title="Select / Move / Bend Arrows (V)" onclick="setTool('select')">👆</button>
+        <button class="tool-btn" data-tool="chalk" title="Chalk / Pen (P)" onclick="setTool('chalk')">🖍️</button>
+        <button class="tool-btn" data-tool="highlighter" title="Translucent Highlighter (H)" onclick="setTool('highlighter')">🖌️</button>
+        <button class="tool-btn" data-tool="marker" title="Bold Marker (M)" onclick="setTool('marker')">✒️</button>
+        <button class="tool-btn" data-tool="eraser" title="Eraser (E)" onclick="setTool('eraser')">🧽</button>
+
+        <div class="tray-divider"></div>
+
+        <button class="tool-btn" data-tool="shape" title="Shapes & Cloud Callout" onclick="toggleShapePopover()">⬜</button>
+        <button class="tool-btn" data-tool="arrow" title="Drag & Snap Bendable Arrow" onclick="setTool('arrow')">↗️</button>
+        <button class="tool-btn" data-tool="sticker" title="Stickers" onclick="toggleStickerPopover()">⭐</button>
+
+        <div class="tray-divider"></div>
+
+        <!-- Fill vs Translucent Toggle -->
+        <button class="fill-toggle-btn" id="btn-fill-mode" onclick="toggleFillMode()" title="Toggle Filled vs Translucent Shapes">
+          Fill: Solid
+        </button>
+
+        <div class="tray-divider"></div>
+
+        <!-- Color Swatches -->
+        <div id="color-swatches" style="display:flex; gap:6px; align-items:center;"></div>
+      </div>
+
+    </div>
+  </main>
+
+  <!-- Task Assignment & Calendar Invite Trigger Modal -->
+  <div id="assign-modal-backdrop">
+    <div class="modal-card">
+      <h2>📅 Assign Deliverable & Schedule Invite</h2>
+      <p id="modal-context-text">Aligning deliverable with attendee triggers a due-date follow-up and calendar invite.</p>
+
+      <div class="form-group">
+        <label>Assigned Owner</label>
+        <input type="text" id="modal-owner" readonly>
+      </div>
+
+      <div class="form-group">
+        <label>Deliverable / Action Item</label>
+        <input type="text" id="modal-task">
+      </div>
+
+      <div class="form-group">
+        <label>Due Date & Reminder Time</label>
+        <input type="datetime-local" id="modal-due">
+      </div>
+
+      <div class="form-group">
+        <label>Follow-up Priority & Notification</label>
+        <select id="modal-priority">
+          <option value="High Priority • Send Email & Calendar Invite">High Priority • Send Email & Calendar Invite (.ics)</option>
+          <option value="Standard • Calendar Invite Only">Standard • Calendar Invite Only</option>
+        </select>
+      </div>
+
+      <div class="modal-actions">
+        <button class="btn-secondary" onclick="closeAssignModal()">Cancel</button>
+        <button class="btn-primary" onclick="confirmAssignment()">Assign & Send Calendar Invite</button>
+      </div>
+    </div>
+  </div>
+
+<script>
+  // --- Application State ---
+  const state = {
+    surface: 'chalkboard', // 'chalkboard' | 'notebook'
+    tool: 'select',
+    color: '#ffffff',
+    fillMode: 'solid', // 'solid' | 'translucent'
+    selectedShape: 'rect',
+    camera: { x: -450, y: -350, zoom: 1 },
+    isPanning: false,
+    spacePressed: false,
+    panStart: { x: 0, y: 0 },
+    isDrawing: false,
+    lastPt: { x: 0, y: 0 },
+    items: [],
+    arrows: [],
+    selectedItemId: null,
+    pendingAssignment: null
+  };
+
+  const CHALK_COLORS = [
+    { name: 'Chalk White', hex: '#ffffff' },
+    { name: 'Pastel Yellow', hex: '#fde047' },
+    { name: 'Sky Chalk', hex: '#7dd3fc' },
+    { name: 'Coral Chalk', hex: '#fda4af' },
+    { name: 'Mint Chalk', hex: '#86efac' },
+    { name: 'Warm Orange', hex: '#fdba74' }
+  ];
+
+  const INK_COLORS = [
+    { name: 'Fountain Black', hex: '#1e293b' },
+    { name: 'Cobalt Blue', hex: '#2563eb' },
+    { name: 'Crimson Red', hex: '#dc2626' },
+    { name: 'Highlighter Yellow', hex: '#facc15' },
+    { name: 'Emerald Ink', hex: '#059669' },
+    { name: 'Purple Marker', hex: '#7c3aed' }
+  ];
+
+  const ATTENDEES = [
+    { id: 'att-1', name: 'Sarah Jenkins', role: 'Product Lead', email: 'sarah@company.io', color: '#e11d48' },
+    { id: 'att-2', name: 'Marcus Vance', role: 'Systems Architect', email: 'marcus@company.io', color: '#2563eb' },
+    { id: 'att-3', name: 'Elena Rostova', role: 'UX Director', email: 'elena@company.io', color: '#059669' },
+    { id: 'att-4', name: 'David Kim', role: 'Frontend Eng', email: 'david@company.io', color: '#d97706' },
+    { id: 'att-5', name: 'Priya Patel', role: 'QA & Ops', email: 'priya@company.io', color: '#7c3aed' }
+  ];
+
+  const KEY_TAKEAWAYS = [
+    { id: 'kt-1', tag: 'Deliverable', text: 'Finalize Q4 API schema & webhook auth spec' },
+    { id: 'kt-2', tag: 'Action Item', text: 'Audit interactive canvas latency on mobile Safari' },
+    { id: 'kt-3', tag: 'Deliverable', text: 'Deliver high-contrast chalk & notebook theme tokens' },
+    { id: 'kt-4', tag: 'Follow-Up', text: 'Schedule security review for calendar invite sync' }
+  ];
+
+  const STICKERS = ['⭐', '✅', '🔥', '💡', '⚠️', '📌', '🚀', '👏'];
+
+  // DOM References
+  const boardFrame = document.getElementById('board-frame');
+  const viewport = document.getElementById('canvas-viewport');
+  const world = document.getElementById('infinite-world');
+  const canvas = document.getElementById('drawing-canvas');
+  const ctx = canvas.getContext('2d');
+  const objectsLayer = document.getElementById('objects-layer');
+  const arrowsGroup = document.getElementById('arrows-group');
+  const tempArrow = document.getElementById('temp-arrow');
+
+  // --- Initialization ---
+  function init() {
+    buildSpiralRings();
+    renderSidebars();
+    renderColorSwatches();
+    updateCameraTransform();
+    seedInitialWorkflow();
+    setupCanvasEvents();
+    setupKeyboardShortcuts();
+  }
+
+  function buildSpiralRings() {
+    const container = document.getElementById('spiral-binding');
+    for (let i = 0; i < 24; i++) {
+      const ring = document.createElement('div');
+      ring.className = 'spiral-ring';
+      container.appendChild(ring);
+    }
+  }
+
+  function renderSidebars() {
+    const attList = document.getElementById('attendees-list');
+    attList.innerHTML = '';
+    ATTENDEES.forEach(att => {
+      const el = document.createElement('div');
+      el.className = 'roster-card';
+      el.draggable = true;
+      el.innerHTML = `
+        <div class="avatar-circle" style="background:${att.color}">${att.name.split(' ').map(n=>n[0]).join('')}</div>
+        <div>
+          <div style="font-size:12.5px; font-weight:600;">${att.name}</div>
+          <div style="font-size:10.5px; color:#94a3b8;">${att.role}</div>
+        </div>
+      `;
+      el.addEventListener('dragstart', e => {
+        e.dataTransfer.setData('application/json', JSON.stringify({ kind: 'attendee', data: att }));
+      });
+      attList.appendChild(el);
+    });
+
+    const ktList = document.getElementById('takeaways-list');
+    ktList.innerHTML = '';
+    KEY_TAKEAWAYS.forEach(kt => {
+      const el = document.createElement('div');
+      el.className = 'takeaway-item';
+      el.draggable = true;
+      el.innerHTML = `
+        <span class="takeaway-badge">${kt.tag}</span>
+        <div class="takeaway-text">${kt.text}</div>
+      `;
+      el.addEventListener('dragstart', e => {
+        e.dataTransfer.setData('application/json', JSON.stringify({ kind: 'takeaway', data: kt }));
+      });
+      ktList.appendChild(el);
+    });
+  }
+
+  function renderColorSwatches() {
+    const container = document.getElementById('color-swatches');
+    container.innerHTML = '';
+    const palette = state.surface === 'chalkboard' ? CHALK_COLORS : INK_COLORS;
+    if (!palette.some(c => c.hex === state.color)) {
+      state.color = palette[0].hex;
+    }
+    palette.forEach(c => {
+      const sw = document.createElement('div');
+      sw.className = 'color-swatch' + (c.hex === state.color ? ' active' : '');
+      sw.style.background = c.hex;
+      sw.title = c.name;
+      sw.onclick = () => {
+        state.color = c.hex;
+        renderColorSwatches();
+      };
+      container.appendChild(sw);
+    });
+  }
+
+  // --- Surface Switching (Master Chalkboard vs Personal Notebook) ---
+  function switchSurface(mode) {
+    state.surface = mode;
+    document.querySelectorAll('.mode-btn').forEach(b => {
+      b.classList.toggle('active', b.dataset.mode === mode);
+    });
+    boardFrame.className = mode === 'chalkboard' ? 'chalkboard-style' : 'notebook-style';
+    renderColorSwatches();
+    renderAllItems();
+    renderAllArrows();
+  }
+
+  function toggleMeetingPanels() {
+    const btn = document.getElementById('btn-toggle-meeting');
+    const left = document.getElementById('attendees-drawer');
+    const right = document.getElementById('takeaways-drawer');
+    const isHidden = left.classList.toggle('hidden');
+    right.classList.toggle('hidden', isHidden);
+    btn.classList.toggle('active-toggle', !isHidden);
+  }
+
+  function switchProjectTab(el, name) {
+    document.querySelectorAll('.nb-tab').forEach(t => t.classList.remove('active'));
+    el.classList.add('active');
+    showToast(`Switched personal notebook to "${name}"`);
+  }
+
+  function addProjectTab() {
+    const name = prompt('New personal project name:', 'Sprint Planning');
+    if (!name) return;
+    const tabs = document.getElementById('notebook-tabs');
+    const tab = document.createElement('div');
+    tab.className = 'nb-tab';
+    tab.textContent = name;
+    tab.onclick = () => switchProjectTab(tab, name);
+    tabs.insertBefore(tab, tabs.lastElementChild);
+    switchProjectTab(tab, name);
+  }
+
+  // --- Tool Selection ---
+  function setTool(toolName) {
+    state.tool = toolName;
+    document.querySelectorAll('.tool-btn').forEach(b => {
+      b.classList.toggle('active', b.dataset.tool === toolName);
+    });
+    document.getElementById('sub-popover').classList.remove('open');
+    viewport.style.cursor = toolName === 'select' ? 'default' : 'crosshair';
+  }
+
+  function toggleFillMode() {
+    state.fillMode = state.fillMode === 'solid' ? 'translucent' : 'solid';
+    document.getElementById('btn-fill-mode').textContent =
+      state.fillMode === 'solid' ? 'Fill: Solid' : 'Fill: Translucent';
+  }
+
+  function toggleShapePopover() {
+    const pop = document.getElementById('sub-popover');
+    if (pop.classList.contains('open') && pop.dataset.type === 'shape') {
+      pop.classList.remove('open');
+      return;
+    }
+    pop.dataset.type = 'shape';
+    pop.innerHTML = `
+      <button class="action-chip" onclick="spawnShape('rect')">▭ Box</button>
+      <button class="action-chip" onclick="spawnShape('circle')">◯ Circle</button>
+      <button class="action-chip" onclick="spawnShape('diamond')">◇ Decision</button>
+      <button class="action-chip" onclick="spawnShape('cloud')">☁️ Cloud Callout</button>
+    `;
+    pop.classList.add('open');
+  }
+
+  function toggleStickerPopover() {
+    const pop = document.getElementById('sub-popover');
+    if (pop.classList.contains('open') && pop.dataset.type === 'sticker') {
+      pop.classList.remove('open');
+      return;
+    }
+    pop.dataset.type = 'sticker';
+    pop.innerHTML = STICKERS.map(s =>
+      `<button class="tool-btn" style="font-size:20px;" onclick="spawnSticker('${s}')">${s}</button>`
+    ).join('');
+    pop.classList.add('open');
+  }
+
+  // --- Coordinate Helpers ---
+  function screenToWorld(clientX, clientY) {
+    const rect = viewport.getBoundingClientRect();
+    return {
+      x: (clientX - rect.left - state.camera.x) / state.camera.zoom,
+      y: (clientY - rect.top - state.camera.y) / state.camera.zoom
+    };
+  }
+
+  function updateCameraTransform() {
+    world.style.transform = `translate(${state.camera.x}px, ${state.camera.y}px) scale(${state.camera.zoom})`;
+  }
+
+  function resetCamera() {
+    state.camera = { x: -450, y: -350, zoom: 1 };
+    updateCameraTransform();
+  }
+
+  // --- Freehand Chalk / Highlighter / Marker / Eraser ---
+  function setupCanvasEvents() {
+    // Drag-and-drop from Meeting Sidebars onto Board
+    viewport.addEventListener('dragover', e => e.preventDefault());
+    viewport.addEventListener('drop', e => {
+      e.preventDefault();
+      const raw = e.dataTransfer.getData('application/json');
+      if (!raw) return;
+      const payload = JSON.parse(raw);
+      const pt = screenToWorld(e.clientX, e.clientY);
+
+      if (payload.kind === 'attendee') {
+        addAttendeeOnBoard(payload.data, pt.x - 70, pt.y - 22);
+      } else if (payload.kind === 'takeaway') {
+        const card = addTaskOnBoard(payload.data, pt.x - 110, pt.y - 40);
+        checkProximityAssignment(card);
+      }
+    });
+
+    // Pan & Zoom
+    viewport.addEventListener('wheel', e => {
+      e.preventDefault();
+      const zoomFactor = e.deltaY < 0 ? 1.08 : 0.92;
+      const newZoom = Math.min(2.2, Math.max(0.45, state.camera.zoom * zoomFactor));
+      const rect = viewport.getBoundingClientRect();
+      const mx = e.clientX - rect.left;
+      const my = e.clientY - rect.top;
+
+      state.camera.x = mx - (mx - state.camera.x) * (newZoom / state.camera.zoom);
+      state.camera.y = my - (my - state.camera.y) * (newZoom / state.camera.zoom);
+      state.camera.zoom = newZoom;
+      updateCameraTransform();
+    }, { passive: false });
+
+    let arrowDraft = null;
+
+    viewport.addEventListener('pointerdown', e => {
+      if (e.target.closest('.board-item') || e.target.classList.contains('arrow-handle')) return;
+
+      if (state.spacePressed || e.button === 1) {
+        state.isPanning = true;
+        state.panStart = { x: e.clientX - state.camera.x, y: e.clientY - state.camera.y };
+        viewport.style.cursor = 'grabbing';
+        return;
+      }
+
+      const pt = screenToWorld(e.clientX, e.clientY);
+
+      if (state.tool === 'arrow') {
+        arrowDraft = {
+          startX: pt.x,
+          startY: pt.y,
+          points: [pt]
+        };
+        return;
+      }
+
+      if (['chalk', 'highlighter', 'marker', 'eraser'].includes(state.tool)) {
+        state.isDrawing = true;
+        state.lastPt = pt;
+      }
+    });
+
+    window.addEventListener('pointermove', e => {
+      if (state.isPanning) {
+        state.camera.x = e.clientX - state.panStart.x;
+        state.camera.y = e.clientY - state.panStart.y;
+        updateCameraTransform();
+        return;
+      }
+
+      const pt = screenToWorld(e.clientX, e.clientY);
+
+      if (arrowDraft) {
+        arrowDraft.points.push(pt);
+        const d = `M ${arrowDraft.startX} ${arrowDraft.startY} L ${pt.x} ${pt.y}`;
+        tempArrow.setAttribute('d', d);
+        return;
+      }
+
+      if (!state.isDrawing) return;
+      drawStroke(state.lastPt, pt);
+      state.lastPt = pt;
+    });
+
+    window.addEventListener('pointerup', e => {
+      if (state.isPanning) {
+        state.isPanning = false;
+        viewport.style.cursor = state.tool === 'select' ? 'default' : 'crosshair';
+      }
+
+      if (arrowDraft) {
+        const endPt = screenToWorld(e.clientX, e.clientY);
+        finalizeSmartArrow(arrowDraft, endPt);
+        arrowDraft = null;
+        tempArrow.setAttribute('d', '');
+      }
+
+      state.isDrawing = false;
+    });
+  }
+
+  function drawStroke(p1, p2) {
+    ctx.save();
+    ctx.lineCap = 'round';
+    ctx.lineJoin = 'round';
+
+    if (state.tool === 'eraser') {
+      ctx.globalCompositeOperation = 'destination-out';
+      ctx.lineWidth = 28;
+      ctx.beginPath();
+      ctx.moveTo(p1.x, p1.y);
+      ctx.lineTo(p2.x, p2.y);
+      ctx.stroke();
+      ctx.restore();
+      return;
+    }
+
+    ctx.strokeStyle = state.color;
+
+    if (state.tool === 'highlighter') {
+      ctx.globalAlpha = 0.28;
+      ctx.lineWidth = 22;
+      ctx.beginPath();
+      ctx.moveTo(p1.x, p1.y);
+      ctx.lineTo(p2.x, p2.y);
+      ctx.stroke();
+    } else if (state.tool === 'marker') {
+      ctx.globalAlpha = 0.95;
+      ctx.lineWidth = 7;
+      ctx.beginPath();
+      ctx.moveTo(p1.x, p1.y);
+      ctx.lineTo(p2.x, p2.y);
+      ctx.stroke();
+    } else {
+      // Realistic Chalk / Pen texture
+      ctx.globalAlpha = state.surface === 'chalkboard' ? 0.85 : 0.95;
+      ctx.lineWidth = state.surface === 'chalkboard' ? 3.5 : 2.4;
+      ctx.beginPath();
+      ctx.moveTo(p1.x, p1.y);
+      ctx.lineTo(p2.x, p2.y);
+      ctx.stroke();
+
+      if (state.surface === 'chalkboard') {
+        // Subtle chalk dust speckles
+        for (let i = 0; i < 4; i++) {
+          ctx.fillStyle = state.color;
+          ctx.globalAlpha = 0.25;
+          ctx.fillRect(
+            p2.x + (Math.random() - 0.5) * 6,
+            p2.y + (Math.random() - 0.5) * 6,
+            1.4,
+            1.4
+          );
+        }
+      }
+    }
+    ctx.restore();
+  }
+
+  function clearFreehand() {
+    ctx.clearRect(0, 0, canvas.width, canvas.height);
+    showToast('Surface wiped clean');
+  }
+
+  // --- Workflow Shapes, Stickers, Attendees & Tasks ---
+  function getCenterSpawnPoint() {
+    const rect = viewport.getBoundingClientRect();
+    return screenToWorld(rect.left + rect.width / 2, rect.top + rect.height / 2);
+  }
+
+  function spawnShape(shapeType) {
+    document.getElementById('sub-popover').classList.remove('open');
+    const center = getCenterSpawnPoint();
+    const item = {
+      id: 'item-' + Date.now(),
+      type: 'shape',
+      shapeType,
+      x: center.x - 80 + (Math.random() * 40 - 20),
+      y: center.y - 40 + (Math.random() * 40 - 20),
+      width: shapeType === 'diamond' ? 140 : 175,
+      height: shapeType === 'diamond' ? 140 : 84,
+      color: state.color,
+      fillMode: state.fillMode,
+      text: shapeType === 'cloud' ? 'Key Idea / Note' : 'Workflow Step'
+    };
+    state.items.push(item);
+    renderAllItems();
+    setTool('select');
+  }
+
+  function spawnSticker(emoji) {
+    document.getElementById('sub-popover').classList.remove('open');
+    const center = getCenterSpawnPoint();
+    state.items.push({
+      id: 'item-' + Date.now(),
+      type: 'sticker',
+      emoji,
+      x: center.x - 20,
+      y: center.y - 20,
+      width: 48,
+      height: 48
+    });
+    renderAllItems();
+    setTool('select');
+  }
+
+  function addAttendeeOnBoard(att, x, y) {
+    const existing = state.items.find(i => i.type === 'attendee' && i.attId === att.id);
+    if (existing) {
+      existing.x = x;
+      existing.y = y;
+      renderAllItems();
+      renderAllArrows();
+      return existing;
+    }
+    const item = {
+      id: 'item-' + Date.now(),
+      type: 'attendee',
+      attId: att.id,
+      name: att.name,
+      role: att.role,
+      email: att.email,
+      color: att.color,
+      x,
+      y,
+      width: 175,
+      height: 48
+    };
+    state.items.push(item);
+    renderAllItems();
+    return item;
+  }
+
+  function addTaskOnBoard(kt, x, y) {
+    const item = {
+      id: 'item-' + Date.now(),
+      type: 'task',
+      tag: kt.tag,
+      text: kt.text,
+      assignedTo: null,
+      dueDate: null,
+      x,
+      y,
+      width: 230,
+      height: 110
+    };
+    state.items.push(item);
+    renderAllItems();
+    return item;
+  }
+
+  // --- Proximity Detection: Align Task with Attendee -> Trigger Due Date & Invite ---
+  function checkProximityAssignment(taskItem) {
+    if (taskItem.type !== 'task') return;
+    const attendees = state.items.filter(i => i.type === 'attendee');
+    for (const att of attendees) {
+      const dx = (taskItem.x + taskItem.width / 2) - (att.x + att.width / 2);
+      const dy = (taskItem.y + taskItem.height / 2) - (att.y + att.height / 2);
+      const dist = Math.hypot(dx, dy);
+      if (dist < 190) {
+        // Snap task neatly below attendee and draw link arrow
+        taskItem.x = att.x;
+        taskItem.y = att.y + 68;
+        renderAllItems();
+
+        const alreadyLinked = state.arrows.some(a => a.fromId === att.id && a.toId === taskItem.id);
+        if (!alreadyLinked) {
+          state.arrows.push({
+            id: 'arr-' + Date.now(),
+            fromId: att.id,
+            toId: taskItem.id,
+            cxOffset: 0,
+            cyOffset: 0
+          });
+          renderAllArrows();
+        }
+
+        openAssignModal(att, taskItem);
+        break;
+      }
+    }
+  }
+
+  function openAssignModal(attendee, taskItem) {
+    state.pendingAssignment = { attendee, taskItem };
+    document.getElementById('modal-owner').value = `${attendee.name} (${attendee.email})`;
+    document.getElementById('modal-task').value = taskItem.text;
+
+    const tomorrow = new Date(Date.now() + 86400000);
+    tomorrow.setHours(14, 0, 0, 0);
+    document.getElementById('modal-due').value = tomorrow.toISOString().slice(0, 16);
+
+    document.getElementById('assign-modal-backdrop').classList.add('open');
+  }
+
+  function closeAssignModal() {
+    document.getElementById('assign-modal-backdrop').classList.remove('open');
+    state.pendingAssignment = null;
+  }
+
+  function confirmAssignment() {
+    if (!state.pendingAssignment) return;
+    const { attendee, taskItem } = state.pendingAssignment;
+    const updatedText = document.getElementById('modal-task').value;
+    const dueVal = document.getElementById('modal-due').value;
+
+    taskItem.text = updatedText;
+    taskItem.assignedTo = attendee.name.split(' ')[0];
+    taskItem.dueDate = dueVal ? new Date(dueVal).toLocaleDateString([], { month: 'short', day: 'numeric' }) : 'TBD';
+
+    renderAllItems();
+    renderAllArrows();
+    closeAssignModal();
+    showToast(`Assigned to ${attendee.name} • Calendar Invite (.ics) dispatched!`);
+  }
+
+  // --- Smart Snap & Bendable Arrows ---
+  function finalizeSmartArrow(draft, endPt) {
+    const startItem = findItemAt(draft.startX, draft.startY);
+    const endItem = findItemAt(endPt.x, endPt.y);
+
+    // Compute natural curve bend from the user's freehand drag trajectory
+    const midIndex = Math.floor(draft.points.length / 2);
+    const midPt = draft.points[midIndex] || { x: (draft.startX + endPt.x) / 2, y: (draft.startY + endPt.y) / 2 };
+    const straightMidX = (draft.startX + endPt.x) / 2;
+    const straightMidY = (draft.startY + endPt.y) / 2;
+
+    const arrowObj = {
+      id: 'arr-' + Date.now(),
+      fromId: startItem ? startItem.id : null,
+      toId: endItem ? endItem.id : null,
+      startX: draft.startX,
+      startY: draft.startY,
+      endX: endPt.x,
+      endY: endPt.y,
+      cxOffset: (midPt.x - straightMidX) * 1.4,
+      cyOffset: (midPt.y - straightMidY) * 1.4
+    };
+
+    state.arrows.push(arrowObj);
+    renderAllArrows();
+    setTool('select');
+  }
+
+  function findItemAt(x, y) {
+    for (let i = state.items.length - 1; i >= 0; i--) {
+      const it = state.items[i];
+      if (x >= it.x - 16 && x <= it.x + it.width + 16 && y >= it.y - 16 && y <= it.y + it.height + 16) {
+        return it;
+      }
+    }
+    return null;
+  }
+
+  function getEdgeAnchor(item, targetX, targetY) {
+    const cx = item.x + item.width / 2;
+    const cy = item.y + item.height / 2;
+    const dx = targetX - cx;
+    const dy = targetY - cy;
+    if (Math.abs(dx) > Math.abs(dy)) {
+      return {
+        x: dx > 0 ? item.x + item.width : item.x,
+        y: cy
+      };
+    } else {
+      return {
+        x: cx,
+        y: dy > 0 ? item.y + item.height : item.y
+      };
+    }
+  }
+
+  function renderAllArrows() {
+    arrowsGroup.innerHTML = '';
+    const strokeColor = state.surface === 'chalkboard' ? '#f8fafc' : '#1e293b';
+    const markerUrl = state.surface === 'chalkboard' ? 'url(#arrowhead-chalk)' : 'url(#arrowhead-ink)';
+
+    state.arrows.forEach(arr => {
+      const fromItem = state.items.find(i => i.id === arr.fromId);
+      const toItem = state.items.find(i => i.id === arr.toId);
+
+      let p1 = { x: arr.startX || 0, y: arr.startY || 0 };
+      let p2 = { x: arr.endX || 0, y: arr.endY || 0 };
+
+      if (fromItem && toItem) {
+        const toCenter = { x: toItem.x + toItem.width / 2, y: toItem.y + toItem.height / 2 };
+        const fromCenter = { x: fromItem.x + fromItem.width / 2, y: fromItem.y + fromItem.height / 2 };
+        p1 = getEdgeAnchor(fromItem, toCenter.x, toCenter.y);
+        p2 = getEdgeAnchor(toItem, fromCenter.x, fromCenter.y);
+      } else if (fromItem) {
+        p1 = getEdgeAnchor(fromItem, p2.x, p2.y);
+      } else if (toItem) {
+        p2 = getEdgeAnchor(toItem, p1.x, p1.y);
+      }
+
+      const cx = (p1.x + p2.x) / 2 + (arr.cxOffset || 0);
+      const cy = (p1.y + p2.y) / 2 + (arr.cyOffset || 0);
+
+      const path = document.createElementNS('http://www.w3.org/2000/svg', 'path');
+      path.setAttribute('d', `M ${p1.x} ${p1.y} Q ${cx} ${cy} ${p2.x} ${p2.y}`);
+      path.setAttribute('fill', 'none');
+      path.setAttribute('stroke', strokeColor);
+      path.setAttribute('stroke-width', '3');
+      path.setAttribute('marker-end', markerUrl);
+      arrowsGroup.appendChild(path);
+
+      // Draggable Bend Handle on Curve Midpoint
+      const handle = document.createElementNS('http://www.w3.org/2000/svg', 'circle');
+      const handleX = 0.25 * p1.x + 0.5 * cx + 0.25 * p2.x;
+      const handleY = 0.25 * p1.y + 0.5 * cy + 0.25 * p2.y;
+      handle.setAttribute('cx', handleX);
+      handle.setAttribute('cy', handleY);
+      handle.setAttribute('r', '6');
+      handle.setAttribute('class', 'arrow-handle');
+      handle.title = 'Drag to bend arrow curve';
+
+      handle.addEventListener('pointerdown', e => {
+        e.stopPropagation();
+        const moveFn = ev => {
+          const wpt = screenToWorld(ev.clientX, ev.clientY);
+          const midX = (p1.x + p2.x) / 2;
+          const midY = (p1.y + p2.y) / 2;
+          arr.cxOffset = (wpt.x - midX) * 2;
+          arr.cyOffset = (wpt.y - midY) * 2;
+          renderAllArrows();
+        };
+        const upFn = () => {
+          window.removeEventListener('pointermove', moveFn);
+          window.removeEventListener('pointerup', upFn);
+        };
+        window.addEventListener('pointermove', moveFn);
+        window.addEventListener('pointerup', upFn);
+      });
+
+      arrowsGroup.appendChild(handle);
+    });
+  }
+
+  // --- Render All Board Objects ---
+  function renderAllItems() {
+    objectsLayer.innerHTML = '';
+
+    state.items.forEach(item => {
+      const el = document.createElement('div');
+      el.className = 'board-item' + (state.selectedItemId === item.id ? ' selected' : '');
+      el.style.left = item.x + 'px';
+      el.style.top = item.y + 'px';
+
+      if (item.type === 'shape') {
+        el.classList.add('shape-node', 'shape-' + item.shapeType);
+        el.style.width = item.width + 'px';
+        el.style.minHeight = item.height + 'px';
+
+        const bg = document.createElement('div');
+        bg.className = 'shape-bg';
+
+        const isSolid = item.fillMode === 'solid';
+        bg.style.border = `2.5px solid ${item.color}`;
+        bg.style.background = isSolid ? item.color : hexToRgba(item.color, 0.18);
+        bg.style.boxShadow = '0 6px 18px rgba(0,0,0,0.22)';
+
+        const textEl = document.createElement('div');
+        textEl.className = 'node-text';
+        textEl.contentEditable = true;
+        textEl.textContent = item.text;
+        // High-contrast foreground text automatically layered on top of filled shapes
+        textEl.style.color = isSolid
+          ? getContrastTextColor(item.color)
+          : (state.surface === 'chalkboard' ? '#ffffff' : '#0f172a');
+
+        textEl.addEventListener('input', () => {
+          item.text = textEl.textContent;
+        });
+        textEl.addEventListener('pointerdown', e => e.stopPropagation());
+
+        el.appendChild(bg);
+        el.appendChild(textEl);
+      } else if (item.type === 'attendee') {
+        el.innerHTML = `
+          <div class="attendee-pin">
+            <div class="avatar-circle" style="background:${item.color}">${item.name.split(' ').map(n=>n[0]).join('')}</div>
+            <div class="pin-meta">
+              <span class="pin-name">${item.name}</span>
+              <span class="pin-role">${item.role}</span>
+            </div>
+          </div>
+        `;
+      } else if (item.type === 'task') {
+        el.innerHTML = `
+          <div class="task-card">
+            <div class="task-tag">${item.tag}</div>
+            <div class="task-title">${item.text}</div>
+            <div class="task-footer">
+              ${item.assignedTo ? `<span class="assigned-pill">@${item.assignedTo}</span>` : `<span style="color:#854d0e;">Drag near attendee</span>`}
+              ${item.dueDate ? `<span class="due-pill">Due ${item.dueDate}</span>` : ''}
+            </div>
+          </div>
+        `;
+      } else if (item.type === 'sticker') {
+        el.className += ' sticker-item';
+        el.textContent = item.emoji;
+      }
+
+      // Dragging Objects on Board
+      el.addEventListener('pointerdown', e => {
+        if (e.target.isContentEditable) return;
+        e.stopPropagation();
+        state.selectedItemId = item.id;
+        const startWorld = screenToWorld(e.clientX, e.clientY);
+        const origX = item.x;
+        const origY = item.y;
+
+        const onMove = ev => {
+          const curWorld = screenToWorld(ev.clientX, ev.clientY);
+          item.x = origX + (curWorld.x - startWorld.x);
+          item.y = origY + (curWorld.y - startWorld.y);
+          el.style.left = item.x + 'px';
+          el.style.top = item.y + 'px';
+          renderAllArrows();
+        };
+
+        const onUp = () => {
+          window.removeEventListener('pointermove', onMove);
+          window.removeEventListener('pointerup', onUp);
+          if (item.type === 'task') {
+            checkProximityAssignment(item);
+          }
+          renderAllItems();
+        };
+
+        window.addEventListener('pointermove', onMove);
+        window.addEventListener('pointerup', onUp);
+      });
+
+      objectsLayer.appendChild(el);
+    });
+  }
+
+  // --- Seed Initial Workflow & Meeting Example ---
+  function seedInitialWorkflow() {
+    // Sample Workflow Branching Diagram
+    const s1 = { id: 'seed-1', type: 'shape', shapeType: 'rect', x: 820, y: 520, width: 175, height: 80, color: '#fde047', fillMode: 'solid', text: '1. Kickoff & Scope' };
+    const s2 = { id: 'seed-2', type: 'shape', shapeType: 'diamond', x: 1080, y: 495, width: 135, height: 135, color: '#7dd3fc', fillMode: 'translucent', text: 'API Ready?' };
+    const s3 = { id: 'seed-3', type: 'shape', shapeType: 'rect', x: 1310, y: 430, width: 175, height: 78, color: '#86efac', fillMode: 'solid', text: 'Ship to Staging' };
+    const s4 = { id: 'seed-4', type: 'shape', shapeType: 'cloud', x: 1310, y: 595, width: 185, height: 82, color: '#fda4af', fillMode: 'solid', text: 'Patch Auth Token' };
+
+    // Sample Attendee & Deliverable Ready to Align
+    const att = { id: 'seed-att', type: 'attendee', attId: 'att-1', name: 'Sarah Jenkins', role: 'Product Lead', email: 'sarah@company.io', color: '#e11d48', x: 820, y: 740, width: 175, height: 48 };
+    const tsk = { id: 'seed-tsk', type: 'task', tag: 'Deliverable', text: 'Sign off Q4 sprint milestones', assignedTo: 'Sarah', dueDate: 'Dec 12', x: 820, y: 815, width: 230, height: 110 };
+
+    state.items.push(s1, s2, s3, s4, att, tsk);
+
+    state.arrows.push(
+      { id: 'a1', fromId: 'seed-1', toId: 'seed-2', cxOffset: 0, cyOffset: 0 },
+      { id: 'a2', fromId: 'seed-2', toId: 'seed-3', cxOffset: 0, cyOffset: -24 },
+      { id: 'a3', fromId: 'seed-2', toId: 'seed-4', cxOffset: 0, cyOffset: 24 },
+      { id: 'a4', fromId: 'seed-att', toId: 'seed-tsk', cxOffset: 0, cyOffset: 0 }
+    );
+
+    renderAllItems();
+    renderAllArrows();
+  }
+
+  // --- Utilities ---
+  function hexToRgba(hex, alpha) {
+    const r = parseInt(hex.slice(1, 3), 16);
+    const g = parseInt(hex.slice(3, 5), 16);
+    const b = parseInt(hex.slice(5, 7), 16);
+    return `rgba(${r}, ${g}, ${b}, ${alpha})`;
+  }
+
+  function getContrastTextColor(hex) {
+    const r = parseInt(hex.slice(1, 3), 16);
+    const g = parseInt(hex.slice(3, 5), 16);
+    const b = parseInt(hex.slice(5, 7), 16);
+    const luminance = (0.299 * r + 0.587 * g + 0.114 * b) / 255;
+    return luminance > 0.62 ? '#0f172a' : '#ffffff';
+  }
+
+  function showToast(msg) {
+    const t = document.getElementById('toast');
+    t.textContent = msg;
+    t.classList.add('show');
+    setTimeout(() => t.classList.remove('show'), 3200);
+  }
+
+  function setupKeyboardShortcuts() {
+    window.addEventListener('keydown', e => {
+      if (e.target.isContentEditable || e.target.tagName === 'INPUT') return;
+      if (e.code === 'Space') {
+        state.spacePressed = true;
+        viewport.style.cursor = 'grab';
+      }
+      if ((e.key === 'Delete' || e.key === 'Backspace') && state.selectedItemId) {
+        state.items = state.items.filter(i => i.id !== state.selectedItemId);
+        state.arrows = state.arrows.filter(a => a.fromId !== state.selectedItemId && a.toId !== state.selectedItemId);
+        state.selectedItemId = null;
+        renderAllItems();
+        renderAllArrows();
+      }
+    });
+
+    window.addEventListener('keyup', e => {
+      if (e.code === 'Space') {
+        state.spacePressed = false;
+        viewport.style.cursor = state.tool === 'select' ? 'default' : 'crosshair';
+      }
+    });
+  }
+
+  init();
+</script>
+</body>
+</html>

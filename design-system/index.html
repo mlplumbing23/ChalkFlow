@@ -1,0 +1,141 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+  <meta charset="UTF-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1.0">
+  <title>ChalkFlow — Design System</title>
+  <link rel="preconnect" href="https://fonts.googleapis.com">
+  <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
+  <link href="https://fonts.googleapis.com/css2?family=Caveat:wght@500;600;700&family=Inter:wght@400;500;600;700&family=Patrick+Hand&display=swap" rel="stylesheet">
+  <link rel="stylesheet" href="tokens.css">
+  <link rel="stylesheet" href="components.css">
+  <style>
+    body { margin: 0; }
+    .ds-wrap { max-width: 1080px; margin: 0 auto; padding: 40px 24px 80px; }
+    .ds-head { display: flex; align-items: center; gap: 12px; margin-bottom: 8px; }
+    .ds-logo { width: 40px; height: 40px; border-radius: 10px; background: linear-gradient(135deg, #065f46, #042f2e); border: 1px solid rgba(16,185,129,.4); display: flex; align-items: center; justify-content: center; color: #fde68a; font-size: 22px; }
+    h1 { font-size: 22px; margin: 0; letter-spacing: -0.01em; }
+    h2 { font-size: 13px; text-transform: uppercase; letter-spacing: .06em; color: var(--cf-text-muted); margin: 44px 0 14px; padding-bottom: 8px; border-bottom: 1px solid var(--cf-border); }
+    .ds-lead { color: var(--cf-text-muted); font-size: 13px; max-width: 640px; line-height: 1.55; }
+    .ds-grid { display: grid; gap: 10px; grid-template-columns: repeat(auto-fill, minmax(150px, 1fr)); }
+    .ds-sw { border-radius: var(--cf-radius-lg); overflow: hidden; border: 1px solid var(--cf-border); background: var(--cf-bg-panel); }
+    .ds-sw > div:first-child { height: 54px; }
+    .ds-sw > div:last-child { padding: 8px 10px; font-size: 11px; }
+    .ds-sw code { display: block; color: var(--cf-text-faint); font-family: var(--cf-font-mono); font-size: 10px; margin-top: 2px; }
+    .ds-row { display: flex; flex-wrap: wrap; align-items: center; gap: 10px; }
+    .ds-surface { height: 200px; border-radius: var(--cf-radius-lg); position: relative; overflow: hidden; padding: 24px; }
+    .ds-two { display: grid; grid-template-columns: 1fr 1fr; gap: 16px; }
+    @media (max-width: 760px) { .ds-two { grid-template-columns: 1fr; } }
+    .ds-box { padding: 16px; border-radius: var(--cf-radius-lg); background: var(--cf-bg-panel); border: 1px solid var(--cf-border); }
+  </style>
+</head>
+<body class="cf-root">
+<div class="ds-wrap">
+  <div class="ds-head"><div class="ds-logo chalk-text">CF</div><h1>ChalkFlow Design System</h1></div>
+  <p class="ds-lead">Two tactile surfaces (lecture chalkboard and ruled notebook) inside quiet, dark warm-stone chrome. Amber marks what is active, emerald confirms, rose deletes, sky shows hover and selection on the canvas. Tokens live in <code>tokens.css</code>, components in <code>components.css</code>.</p>
+
+  <h2>Surfaces</h2>
+  <div class="ds-two">
+    <div class="ds-surface chalkboard-surface oak-frame">
+      <div class="chalk-text" style="font-size:28px;color:var(--cf-chalk-yellow)">Lecture chalkboard</div>
+      <div class="chalk-text" style="font-size:20px;color:var(--cf-chalk-white);margin-top:8px">Patrick Hand · chalk palette</div>
+      <svg width="220" height="30" style="margin-top:10px"><path d="M4 18 C 60 6, 140 28, 214 12" stroke="#7dd3fc" stroke-width="3" fill="none" stroke-linecap="round"/></svg>
+    </div>
+    <div class="ds-surface notebook-surface notebook-frame" style="padding-left:96px">
+      <div class="notebook-text" style="font-size:30px;color:var(--cf-ink-black);line-height:32px">Personal notebook</div>
+      <div class="notebook-text" style="font-size:24px;color:var(--cf-ink-cobalt);line-height:32px"><span style="background:rgba(254,240,138,.75)">Caveat</span> · ink + highlighter</div>
+    </div>
+  </div>
+
+  <h2>Chrome colors</h2>
+  <div class="ds-grid" id="chrome"></div>
+
+  <h2>Semantic colors</h2>
+  <div class="ds-grid" id="semantic"></div>
+
+  <h2>Drawing palettes</h2>
+  <p class="cf-hint">Chalk</p><div class="ds-row" id="chalk"></div>
+  <p class="cf-hint" style="margin-top:14px">Ink</p><div class="ds-row" id="ink"></div>
+  <p class="cf-hint" style="margin-top:14px">Highlighter</p><div class="ds-row" id="hl"></div>
+
+  <h2>Typography</h2>
+  <div class="ds-box">
+    <div style="font-size:14px;font-weight:700">Dialog title — Inter 700 / 14</div>
+    <div style="font-size:12px;margin-top:6px">Default UI text — Inter 500 / 12</div>
+    <div class="cf-eyebrow" style="margin-top:10px">Eyebrow label — Inter 600 / 10 / uppercase</div>
+    <div class="cf-hint" style="margin-top:6px">Hint text — Inter 400 / 11, stone-400</div>
+    <div style="font-family:var(--cf-font-mono);font-size:11px;color:var(--cf-accent-text);margin-top:6px">2026-12-06 · ⌘⌫ · 100%  — mono metadata</div>
+  </div>
+
+  <h2>Buttons</h2>
+  <div class="ds-row">
+    <button class="cf-btn">Default</button>
+    <button class="cf-btn cf-btn--ghost">Ghost</button>
+    <button class="cf-btn cf-btn--accent">Accent</button>
+    <button class="cf-btn cf-btn--primary">Confirm</button>
+    <button class="cf-btn cf-btn--danger">Delete</button>
+    <button class="cf-btn cf-btn--sm">Small</button>
+  </div>
+
+  <h2>Surface switcher &amp; tools</h2>
+  <div class="ds-row">
+    <div class="cf-segment"><button class="is-board">● Chalkboard</button><button>● Notebook</button></div>
+    <div class="cf-segment"><button>● Chalkboard</button><button class="is-notebook">● Notebook</button></div>
+    <div class="cf-glass" style="display:inline-flex;gap:4px;padding:6px 10px">
+      <button class="cf-tool is-active"><svg width="16" height="16" fill="none" stroke="currentColor" stroke-width="2" viewBox="0 0 24 24"><path d="M4 4l7 17 2.5-6.5L20 12 4 4z"/></svg></button>
+      <button class="cf-tool"><svg width="16" height="16" fill="none" stroke="currentColor" stroke-width="2" viewBox="0 0 24 24"><path d="M12 19l7-7 3 3-7 7-3-3z"/><path d="M18 13l-1.5-7.5L2 2l3.5 14.5L13 18l5-5z"/></svg></button>
+      <button class="cf-tool"><svg width="16" height="16" fill="none" stroke="currentColor" stroke-width="2" viewBox="0 0 24 24"><path d="M5 19L19 5"/><path d="M10 5h9v9"/></svg></button>
+      <span style="width:1px;background:var(--cf-border-strong);margin:0 4px"></span>
+      <button class="cf-swatch is-active" style="background:#f8fafc;align-self:center"></button>
+      <button class="cf-swatch" style="background:#fde047;align-self:center"></button>
+      <button class="cf-swatch" style="background:#7dd3fc;align-self:center"></button>
+    </div>
+  </div>
+
+  <h2>Project tabs</h2>
+  <div class="cf-tabbar" style="border-radius:var(--cf-radius-lg) var(--cf-radius-lg) 0 0">
+    <div class="cf-tab is-active"><span class="cf-tab__dot" style="background:#86efac"></span><span class="cf-tab__label">Kitchen remodel plan</span><span class="cf-tab__close">×</span></div>
+    <div class="cf-tab"><span class="cf-tab__dot" style="background:#fde047"></span><span class="cf-tab__label">Product Pitch (example)</span><span class="cf-tab__close">×</span></div>
+    <div class="cf-tab"><span class="cf-tab__dot" style="background:#d8b4fe"></span><span class="cf-tab__label">Untitled project</span><span class="cf-tab__close">×</span></div>
+    <div class="cf-tab cf-tab--new">+</div>
+  </div>
+
+  <h2>Cards, tags, inputs</h2>
+  <div class="ds-two">
+    <div class="ds-box" style="display:flex;flex-direction:column;gap:8px">
+      <div class="cf-card" style="display:flex;align-items:center;gap:10px"><span class="cf-avatar" style="background:#0284c7">AB</span><div><div style="font-size:12px;font-weight:600">Attendee card</div><div class="cf-hint" style="font-size:10px">Role or team</div></div></div>
+      <div class="cf-card is-active"><span class="cf-tag">Takeaway</span><p style="font-size:12px;margin:6px 0 0">Active card — amber border</p></div>
+      <div class="ds-row"><span class="cf-tag">Tag</span><span class="cf-tag cf-tag--muted">Muted</span><span class="cf-chip">5 Live</span></div>
+    </div>
+    <div class="ds-box" style="display:flex;flex-direction:column;gap:8px">
+      <input class="cf-input" placeholder="Add attendee…">
+      <input class="cf-input" value="Focused uses amber border" style="border-color:var(--cf-accent)">
+      <div class="cf-toast">Saved checkpoint</div>
+      <div class="cf-toast cf-toast--success">Calendar invite created</div>
+    </div>
+  </div>
+
+  <h2>Canvas affordances</h2>
+  <div class="ds-surface chalkboard-surface" style="height:170px">
+    <div style="position:absolute;left:60px;top:40px;width:170px;height:80px;border:2px solid #7dd3fc;background:rgba(125,211,252,.18);border-radius:10px;display:flex;align-items:center;justify-content:center" class="chalk-text">
+      <span style="color:#f8fafc;font-size:20px">Selected box</span>
+      <span class="resize-handle rh-nw"></span><span class="resize-handle rh-n"></span><span class="resize-handle rh-ne"></span><span class="resize-handle rh-e"></span><span class="resize-handle rh-se"></span><span class="resize-handle rh-s"></span><span class="resize-handle rh-sw"></span><span class="resize-handle rh-w"></span>
+    </div>
+    <svg style="position:absolute;left:240px;top:30px" width="260" height="110"><path d="M0 50 Q 120 -10 240 60" stroke="#fde047" stroke-width="2.6" fill="none"/><circle cx="120" cy="22" r="7" fill="#1b2a24" stroke="#fbbf24" stroke-width="2.4"/></svg>
+    <div class="board-item-hover chalk-text" style="position:absolute;right:40px;top:50px;padding:12px 16px;border:2px dashed #fde047;border-radius:8px;color:#fde047;font-size:18px">Hover me</div>
+  </div>
+</div>
+<script>
+  const css = getComputedStyle(document.documentElement);
+  const sw = (el, list) => document.getElementById(el).innerHTML = list.map(([t, l]) =>
+    `<div class="ds-sw"><div style="background:var(${t})"></div><div>${l}<code>${t} ${css.getPropertyValue(t).trim()}</code></div></div>`).join('');
+  sw('chrome', [['--cf-bg-app','App'],['--cf-bg-well','Well'],['--cf-bg-panel','Panel'],['--cf-bg-panel-sunken','Panel sunken'],['--cf-bg-inset','Inset'],['--cf-bg-raised','Raised'],['--cf-bg-popover','Popover'],['--cf-bg-modal','Modal'],['--cf-border','Border'],['--cf-border-strong','Border strong'],['--cf-text','Text'],['--cf-text-muted','Text muted']]);
+  sw('semantic', [['--cf-accent','Accent / active'],['--cf-success','Confirm'],['--cf-danger','Delete'],['--cf-select','Selection'],['--cf-chalkboard','Chalkboard'],['--cf-oak-1','Oak'],['--cf-paper','Paper'],['--cf-paper-margin','Margin rule'],['--cf-paper-rule','Line rule'],['--cf-binding','Binding']]);
+  const dots = (el, list) => document.getElementById(el).innerHTML = list.map(h =>
+    `<div style="display:flex;align-items:center;gap:6px;font:11px var(--cf-font-mono);color:var(--cf-text-muted)"><span class="cf-swatch" style="background:${h};display:inline-block"></span>${h}</div>`).join('');
+  dots('chalk', ['#f8fafc','#fde047','#7dd3fc','#fda4af','#86efac','#d8b4fe']);
+  dots('ink', ['#1e293b','#1d4ed8','#dc2626','#047857','#6d28d9']);
+  dots('hl', ['#fef08a','#f9a8d4','#bef264','#67e8f9','#fdba74']);
+</script>
+</body>
+</html>
