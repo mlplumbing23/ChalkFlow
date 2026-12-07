@@ -1,0 +1,452 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+  <meta charset="UTF-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1.0">
+  <title>ChalkFlow</title>
+  <meta name="theme-color" content="#181b20">
+  <script src="https://cdn.tailwindcss.com"></script>
+  <link rel="preconnect" href="https://fonts.googleapis.com">
+  <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
+  <link href="https://fonts.googleapis.com/css2?family=Caveat:wght@500;600;700&family=Inter:wght@400;500;600;700&family=Patrick+Hand&display=swap" rel="stylesheet">
+  <link rel="stylesheet" href="../design-system/tokens.css">
+  <link rel="stylesheet" href="../design-system/components.css">
+  <style>
+    html, body { margin: 0; padding: 0; width: 100%; height: 100%; overflow: hidden; user-select: none; }
+    .project-name-input { background: transparent; border: 1px solid transparent; border-radius: var(--cf-radius-md); padding: 2px 6px; margin-left: -6px; font: 600 14px var(--cf-font-ui); color: var(--cf-text); width: min(36vw, 320px); user-select: text; }
+    .project-name-input:hover { border-color: var(--cf-border-strong); }
+    .project-name-input:focus { outline: none; border-color: var(--cf-accent); background: var(--cf-bg-inset); }
+    .drawer-tab { padding: 6px 10px; border-radius: var(--cf-radius-md); font: 600 var(--cf-text-md) var(--cf-font-ui); color: var(--cf-text-muted); background: transparent; border: 1px solid transparent; cursor: pointer; }
+    .drawer-tab.is-active { background: var(--cf-accent-soft); color: var(--cf-accent-text); border-color: var(--cf-accent-line); }
+  </style>
+</head>
+<body class="cf-root flex flex-col h-screen w-screen overflow-hidden">
+
+  <!-- APP HEADER -->
+  <header class="min-h-[52px] cf-panel border-b px-3 sm:px-4 flex items-center justify-between gap-2 z-40 shrink-0">
+    <!-- Left: brand + active project -->
+    <div class="flex items-center gap-2.5 min-w-0">
+      <div class="w-8 h-8 rounded-lg bg-gradient-to-br from-emerald-800 to-teal-950 border border-emerald-500/40 flex items-center justify-center shadow shrink-0" title="ChalkFlow">
+        <span class="chalk-text text-lg font-bold text-amber-200">CF</span>
+      </div>
+      <div class="min-w-0">
+        <div class="flex items-center gap-1.5">
+          <input id="projectNameInput" class="project-name-input" spellcheck="false" placeholder="Project name"
+                 onchange="Workspace.renameActive(this.value)" onkeydown="if(event.key==='Enter'){this.blur()}">
+          <span id="exampleBadge" class="hidden cf-tag cf-tag--muted">Example</span>
+        </div>
+        <p class="text-[11px] text-stone-400 leading-none mt-0.5 truncate">
+          <span id="workspaceSubtitle">Chalkboard</span> · <span id="saveStatus">Loading…</span>
+        </p>
+      </div>
+    </div>
+
+    <!-- Center: surface switcher -->
+    <div class="cf-segment shrink-0">
+      <button id="btnMasterBoard" class="is-board" onclick="switchSurfaceMode('chalkboard')">
+        <span class="w-2 h-2 rounded-full bg-emerald-400"></span><span class="hidden sm:inline">Chalkboard</span>
+      </button>
+      <button id="btnPersonalNotebook" onclick="switchSurfaceMode('notebook')">
+        <span class="w-2 h-2 rounded-full bg-amber-300"></span><span class="hidden sm:inline">Notebook</span>
+      </button>
+    </div>
+
+    <!-- Right: actions -->
+    <div class="flex items-center gap-1.5 sm:gap-2 shrink-0">
+      <button id="btnQuickDelete" onclick="deleteSelectedEntity()" class="hidden cf-btn cf-btn--danger" title="Delete selected item, arrow, or stroke (Del / ⌘⌫)">
+        <svg class="w-3.5 h-3.5" fill="none" stroke="currentColor" stroke-width="2.2" viewBox="0 0 24 24"><path stroke-linecap="round" stroke-linejoin="round" d="M6 7h12M9 7V5a1 1 0 011-1h4a1 1 0 011 1v2m2 0l-1 12a2 2 0 01-2 2H9a2 2 0 01-2-2L6 7"/></svg>
+        <span class="hidden md:inline">Delete</span>
+      </button>
+
+      <button onclick="undoLastAction()" class="cf-btn" title="Undo (Ctrl+Z / ⌘Z)">
+        <svg class="w-3.5 h-3.5 text-amber-300" fill="none" stroke="currentColor" stroke-width="2.2" viewBox="0 0 24 24"><path stroke-linecap="round" stroke-linejoin="round" d="M9 15L3 9m0 0l6-6M3 9h12a6 6 0 010 12h-3"></path></svg>
+        <span class="hidden lg:inline">Undo</span>
+      </button>
+
+      <button id="btnToggleMeeting" onclick="toggleMeetingMode()" class="cf-btn" title="Show or hide the attendee and takeaway panels">
+        <span class="meeting-dot w-2 h-2 rounded-full bg-amber-400"></span>
+        <span class="hidden md:inline">Meeting panels</span>
+      </button>
+
+      <button onclick="Workspace.toggleDrawer('history')" class="cf-btn" title="Project history and checkpoints (Ctrl+S saves a checkpoint)">
+        <svg class="w-3.5 h-3.5" fill="none" stroke="currentColor" stroke-width="2" viewBox="0 0 24 24"><path stroke-linecap="round" stroke-linejoin="round" d="M12 8v4l3 2m6-2a9 9 0 11-3-6.7M21 4v5h-5"/></svg>
+        <span class="hidden lg:inline">History</span>
+      </button>
+
+      <button onclick="Workspace.toggleDrawer('projects')" class="cf-btn cf-btn--accent" title="All projects, open tabs and recently closed">
+        <svg class="w-3.5 h-3.5" fill="none" stroke="currentColor" stroke-width="2" viewBox="0 0 24 24"><path stroke-linecap="round" stroke-linejoin="round" d="M3 7a2 2 0 012-2h4l2 2h8a2 2 0 012 2v8a2 2 0 01-2 2H5a2 2 0 01-2-2V7z"/></svg>
+        <span class="hidden sm:inline">Projects</span>
+      </button>
+    </div>
+  </header>
+
+  <!-- OPEN PROJECT TABS -->
+  <nav id="projectTabs" class="cf-tabbar shrink-0 z-30" aria-label="Open projects"></nav>
+
+  <!-- MAIN WORKSPACE -->
+  <div class="flex-1 flex min-h-0 min-w-0 relative overflow-hidden">
+
+    <!-- LEFT DRAWER: ATTENDEES -->
+    <aside id="leftAttendeesDrawer" class="hidden w-60 cf-panel border-r flex flex-col shrink-0 z-30">
+      <div class="p-3 border-b border-stone-800 flex items-center justify-between">
+        <div>
+          <h2 class="cf-eyebrow" style="color:var(--cf-text-3)">Attendees</h2>
+          <p class="cf-hint mt-0.5">Drag onto the board to assign work</p>
+        </div>
+        <span id="attendeeCount" class="cf-chip">0</span>
+      </div>
+      <div id="attendeesList" class="flex-1 overflow-y-auto thin-scroll p-2.5 space-y-2"></div>
+      <div class="p-2.5 border-t border-stone-800" style="background:var(--cf-bg-panel-sunken)">
+        <div class="flex items-center gap-1.5">
+          <input id="newAttendeeInput" type="text" placeholder="Name, Role <email>" class="cf-input" onkeydown="if(event.key==='Enter')addCustomAttendee()">
+          <button onclick="addCustomAttendee()" class="cf-btn" title="Add attendee">+</button>
+        </div>
+      </div>
+    </aside>
+
+    <!-- CENTER FRAMED INFINITE CANVAS -->
+    <main class="flex-1 relative min-w-0 min-h-0 p-2 sm:p-3 bg-[#101215] flex items-center justify-center overflow-hidden">
+      <div id="surfaceFrame" class="w-full h-full relative oak-frame rounded-xl overflow-hidden flex flex-col">
+
+        <!-- Notebook Spiral Rings (Shown only in Personal Notebook Mode) -->
+        <div id="notebookSpiral" class="hidden absolute left-1.5 top-4 bottom-4 w-6 z-30 flex-col justify-between pointer-events-none"></div>
+
+
+        <!-- INFINITE VIEWPORT -->
+        <div id="canvasViewport" class="flex-1 relative w-full h-full overflow-hidden chalkboard-surface cursor-crosshair">
+
+          <!-- TOP-LEFT FLOATING BOARD HINT PILL -->
+          <div class="absolute top-3 left-3 z-30 flex items-center gap-2 pointer-events-none max-w-[85%]">
+            <div id="boardBadge" class="px-3 py-1.5 rounded-xl bg-black/50 backdrop-blur-md border border-white/10 text-[11px] text-stone-200 flex items-center gap-2 shadow-lg truncate">
+              <span class="font-semibold text-amber-300 truncate" id="activeToolLabel">Tool: Move, Select &amp; Resize</span>
+              <span class="text-white/30 hidden sm:inline">•</span>
+              <span class="text-stone-300 hidden md:inline truncate" id="activeToolHint">Hover or click any shape, arrow, or chalk stroke • Right-click or ⌘⌫ to delete</span>
+            </div>
+          </div>
+
+          <!-- TOP-RIGHT ZOOM & PAN HUD -->
+          <div class="absolute top-3 right-3 z-30 flex items-center gap-1 bg-black/55 backdrop-blur-md border border-white/10 rounded-xl px-2 py-1 text-xs text-stone-200 shadow-lg" id="hudControls">
+            <button onclick="adjustZoom(-0.15)" class="w-6 h-6 rounded hover:bg-white/15 flex items-center justify-center font-bold" title="Zoom Out">−</button>
+            <span id="zoomLabel" class="px-1.5 font-mono text-[11px]">100%</span>
+            <button onclick="adjustZoom(0.15)" class="w-6 h-6 rounded hover:bg-white/15 flex items-center justify-center font-bold" title="Zoom In">+</button>
+            <div class="w-px h-4 bg-white/15 mx-0.5"></div>
+            <button onclick="resetViewport()" class="px-2 py-0.5 rounded hover:bg-white/15 text-[11px]" title="Center Canvas">Center</button>
+          </div>
+
+          <!-- TRANSFORMABLE INFINITE WORLD LAYER -->
+          <div id="infiniteWorld" class="absolute top-0 left-0 w-[3600px] h-[2400px] origin-top-left">
+            <!-- Freehand Vector-Backed Drawing Layer -->
+            <canvas id="freehandCanvas" width="3600" height="2400" class="absolute inset-0 pointer-events-none z-10"></canvas>
+
+            <!-- Smart Connectors, Bendable Arrows & Cloud Draft SVG Layer -->
+            <svg id="connectorsSvg" width="3600" height="2400" class="absolute inset-0 z-20 pointer-events-none">
+              <defs>
+                <marker id="arrow-chalk-white" viewBox="0 0 10 10" refX="8.5" refY="5" markerWidth="5.2" markerHeight="5.2" orient="auto-start-reverse">
+                  <path d="M 1 2 L 9 5 L 1 8 L 2.8 5 z" fill="#f8fafc" />
+                </marker>
+                <marker id="arrow-chalk-yellow" viewBox="0 0 10 10" refX="8.5" refY="5" markerWidth="5.2" markerHeight="5.2" orient="auto-start-reverse">
+                  <path d="M 1 2 L 9 5 L 1 8 L 2.8 5 z" fill="#fde047" />
+                </marker>
+                <marker id="arrow-chalk-blue" viewBox="0 0 10 10" refX="8.5" refY="5" markerWidth="5.2" markerHeight="5.2" orient="auto-start-reverse">
+                  <path d="M 1 2 L 9 5 L 1 8 L 2.8 5 z" fill="#7dd3fc" />
+                </marker>
+                <marker id="arrow-chalk-pink" viewBox="0 0 10 10" refX="8.5" refY="5" markerWidth="5.2" markerHeight="5.2" orient="auto-start-reverse">
+                  <path d="M 1 2 L 9 5 L 1 8 L 2.8 5 z" fill="#fda4af" />
+                </marker>
+                <marker id="arrow-chalk-green" viewBox="0 0 10 10" refX="8.5" refY="5" markerWidth="5.2" markerHeight="5.2" orient="auto-start-reverse">
+                  <path d="M 1 2 L 9 5 L 1 8 L 2.8 5 z" fill="#86efac" />
+                </marker>
+                <marker id="arrow-chalk-purple" viewBox="0 0 10 10" refX="8.5" refY="5" markerWidth="5.2" markerHeight="5.2" orient="auto-start-reverse">
+                  <path d="M 1 2 L 9 5 L 1 8 L 2.8 5 z" fill="#d8b4fe" />
+                </marker>
+                <marker id="arrow-ink-dark" viewBox="0 0 10 10" refX="8.5" refY="5" markerWidth="5.2" markerHeight="5.2" orient="auto-start-reverse">
+                  <path d="M 1 2 L 9 5 L 1 8 L 2.8 5 z" fill="#1e293b" />
+                </marker>
+              </defs>
+              <g id="connectorsGroup"></g>
+              <g id="tempConnectorGroup"></g>
+            </svg>
+
+            <!-- Interactive Board Items Layer (pointer-events-none on wrapper so SVG arrows underneath remain clickable in Select mode!) -->
+            <div id="elementsLayer" class="absolute inset-0 z-30 pointer-events-none"></div>
+          </div>
+
+          <!-- POPOVER: ERASER LINE WEIGHTS & FULL-LINE ERASE -->
+          <div id="eraserPopover" class="hidden absolute bottom-20 left-1/2 -translate-x-1/2 z-40 bg-[#1e2228]/95 backdrop-blur-xl border border-stone-700 rounded-2xl p-2 shadow-2xl flex items-center gap-1.5">
+            <button onclick="setEraserMode('fine')" id="er-fine" class="eraser-opt px-2.5 py-1.5 rounded-xl hover:bg-white/10 text-xs flex items-center gap-1.5 text-stone-200">
+              <span class="w-2 h-2 rounded-full bg-rose-300 inline-block"></span> Fine (8px)
+            </button>
+            <button onclick="setEraserMode('medium')" id="er-medium" class="eraser-opt px-2.5 py-1.5 rounded-xl bg-amber-500/20 text-amber-200 border border-amber-400/50 text-xs flex items-center gap-1.5">
+              <span class="w-3.5 h-3.5 rounded-full bg-rose-300 inline-block"></span> Med (22px)
+            </button>
+            <button onclick="setEraserMode('broad')" id="er-broad" class="eraser-opt px-2.5 py-1.5 rounded-xl hover:bg-white/10 text-xs flex items-center gap-1.5 text-stone-200">
+              <span class="w-5 h-5 rounded-full bg-rose-300 inline-block"></span> Wide (46px)
+            </button>
+            <div class="w-px h-6 bg-stone-700 mx-0.5"></div>
+            <button onclick="setEraserMode('stroke')" id="er-stroke" class="eraser-opt px-2.5 py-1.5 rounded-xl hover:bg-rose-500/20 text-xs font-semibold flex items-center gap-1.5 text-rose-300" title="Touch any drawn line to delete the entire stroke at once">
+              <span>⚡ Full Line</span>
+            </button>
+          </div>
+
+          <!-- POPOVER: DUAL CLOUD CALLOUT MODES -->
+          <div id="cloudPopover" class="hidden absolute bottom-20 left-1/2 -translate-x-1/2 z-40 bg-[#1e2228]/95 backdrop-blur-xl border border-stone-700 rounded-2xl p-2 shadow-2xl flex items-center gap-2">
+            <button onclick="startCloudTool('cloud-poly')" class="px-3 py-1.5 rounded-xl hover:bg-white/10 text-xs text-stone-100 flex items-center gap-1.5">
+              <span>☁️✏️</span>
+              <div class="text-left">
+                <div class="font-semibold">Free-Click Cloud</div>
+                <div class="text-[10px] text-stone-400">Click points • Double-click or snap to close</div>
+              </div>
+            </button>
+            <div class="w-px h-7 bg-stone-700"></div>
+            <button onclick="startCloudTool('cloud-box')" class="px-3 py-1.5 rounded-xl hover:bg-white/10 text-xs text-stone-100 flex items-center gap-1.5">
+              <span>☁️⬚</span>
+              <div class="text-left">
+                <div class="font-semibold">Drag Box Cloud</div>
+                <div class="text-[10px] text-stone-400">Click &amp; drag box • 8 resize handles</div>
+              </div>
+            </button>
+          </div>
+
+          <!-- POPOVER: SHAPE & TRANSLUCENT/SOLID PICKER -->
+          <div id="shapePopover" class="hidden absolute bottom-20 left-1/2 -translate-x-1/2 z-40 bg-[#1e2228]/95 backdrop-blur-xl border border-stone-700 rounded-2xl p-2.5 shadow-2xl flex flex-wrap items-center gap-1.5 max-w-[94%]">
+            <button onclick="spawnShape('rect')" class="px-2.5 py-1.5 rounded-xl hover:bg-white/10 text-xs flex items-center gap-1.5 text-stone-200">
+              <span class="w-3.5 h-3.5 border-2 border-current rounded-sm inline-block"></span> Box
+            </button>
+            <button onclick="spawnShape('circle')" class="px-2.5 py-1.5 rounded-xl hover:bg-white/10 text-xs flex items-center gap-1.5 text-stone-200">
+              <span class="w-3.5 h-3.5 border-2 border-current rounded-full inline-block"></span> Circle
+            </button>
+            <button onclick="spawnShape('diamond')" class="px-2.5 py-1.5 rounded-xl hover:bg-white/10 text-xs flex items-center gap-1.5 text-stone-200">
+              <span class="w-3 h-3 border-2 border-current rotate-45 inline-block"></span> Decision
+            </button>
+            <button onclick="spawnShape('star')" class="px-2.5 py-1.5 rounded-xl hover:bg-white/10 text-xs flex items-center gap-1.5 text-stone-200">
+              <span>★</span> Star
+            </button>
+            <div class="w-px h-6 bg-stone-700 mx-0.5"></div>
+            <button id="btnToggleFillMode" onclick="toggleShapeFillMode()" class="px-2.5 py-1.5 rounded-xl bg-amber-500/20 text-amber-300 border border-amber-500/40 text-xs font-semibold">
+              Fill: Solid
+            </button>
+          </div>
+
+          <!-- POPOVER: STICKERS PICKER -->
+          <div id="stickerPopover" class="hidden absolute bottom-20 left-1/2 -translate-x-1/2 z-40 bg-[#1e2228]/95 backdrop-blur-xl border border-stone-700 rounded-2xl p-2 shadow-2xl flex items-center gap-1.5">
+            <button onclick="spawnSticker('✅', 'Approved')" class="p-2 rounded-xl hover:bg-white/10 text-lg" title="Approved">✅</button>
+            <button onclick="spawnSticker('🔥', 'High Priority')" class="p-2 rounded-xl hover:bg-white/10 text-lg" title="High Priority">🔥</button>
+            <button onclick="spawnSticker('💡', 'Key Idea')" class="p-2 rounded-xl hover:bg-white/10 text-lg" title="Key Idea">💡</button>
+            <button onclick="spawnSticker('⚠️', 'Blocker')" class="p-2 rounded-xl hover:bg-white/10 text-lg" title="Blocker">⚠️</button>
+            <button onclick="spawnSticker('🚀', 'Launch Ready')" class="p-2 rounded-xl hover:bg-white/10 text-lg" title="Launch Ready">🚀</button>
+            <button onclick="spawnSticker('📌', 'Pinned')" class="p-2 rounded-xl hover:bg-white/10 text-lg" title="Pinned">📌</button>
+          </div>
+
+          <!-- ADAPTIVE FLOATING CHALK TRAY / NOTEBOOK PEN DOCK -->
+          <div id="floatingToolbar" class="absolute bottom-3 left-3 right-3 mx-auto w-fit max-w-full z-40 flex flex-wrap items-center justify-center gap-1 bg-[#1b1e23]/95 backdrop-blur-xl border border-stone-700/90 px-2.5 py-1.5 rounded-2xl shadow-2xl">
+            <!-- Select / Pan -->
+            <button data-tool="select" onclick="setTool('select')" class="tool-btn p-2 rounded-xl bg-amber-500/20 text-amber-300 border border-amber-400/50" title="Select, Move & 8-Point Resize (V)">
+              <svg class="w-4 h-4" fill="none" stroke="currentColor" stroke-width="2" viewBox="0 0 24 24"><path d="M4 4l7 17 2.5-6.5L20 12 4 4z"/></svg>
+            </button>
+            <button data-tool="pan" onclick="setTool('pan')" class="tool-btn p-2 rounded-xl text-stone-300 hover:bg-white/10" title="Pan Canvas (Space + Drag)">
+              <svg class="w-4 h-4" fill="none" stroke="currentColor" stroke-width="2" viewBox="0 0 24 24"><path d="M18 11V6a2 2 0 0 0-4 0v4M14 10V4a2 2 0 0 0-4 0v6M10 10.5V6a2 2 0 0 0-4 0v8l-1.4-1.4a2 2 0 0 0-2.8 2.8l5.3 5.3A4 4 0 0 0 10 22h5a4 4 0 0 0 4-4v-7a2 2 0 0 0-4 0"/></svg>
+            </button>
+
+            <div class="w-px h-6 bg-stone-700 mx-0.5"></div>
+
+            <!-- Chalk / Pen -->
+            <button data-tool="chalk" onclick="setTool('chalk')" class="tool-btn p-2 rounded-xl text-stone-300 hover:bg-white/10" title="Chalk Stick / Ink Pen (P)">
+              <svg class="w-4 h-4" fill="none" stroke="currentColor" stroke-width="2" viewBox="0 0 24 24"><path d="M12 19l7-7 3 3-7 7-3-3z"/><path d="M18 13l-1.5-7.5L2 2l3.5 14.5L13 18l5-5z"/></svg>
+            </button>
+
+            <!-- Surface-Specific Emphasis Tool: Chalk Underline (Chalkboard) vs Highlighter (Notebook) -->
+            <button id="btnChalkUnderline" data-tool="underline" onclick="setTool('underline')" class="tool-btn p-2 rounded-xl text-stone-300 hover:bg-white/10" title="Chalk Underline Accent (Shift = Straight)">
+              <svg class="w-4 h-4" fill="none" stroke="currentColor" stroke-width="2.2" viewBox="0 0 24 24"><path d="M6 4v6a6 6 0 0 0 12 0V4"/><line x1="4" y1="20" x2="20" y2="20"/></svg>
+            </button>
+            <button id="btnNotebookHighlighter" data-tool="highlighter" onclick="setTool('highlighter')" class="hidden tool-btn p-2 rounded-xl text-stone-300 hover:bg-white/10" title="Fluorescent Highlighter (Multi-pass darkens • Shift = Straight)">
+              <svg class="w-4 h-4" fill="none" stroke="currentColor" stroke-width="2" viewBox="0 0 24 24"><path d="M9 11l-6 6v3h9l3-3"/><path d="M22 12l-4.6 4.6a2 2 0 0 1-2.8 0l-5.2-5.2a2 2 0 0 1 0-2.8L14 4"/></svg>
+            </button>
+
+            <!-- 4-Mode Eraser -->
+            <button data-tool="eraser" onclick="toggleEraserPopover()" class="tool-btn p-2 rounded-xl text-stone-300 hover:bg-white/10 flex items-center gap-0.5" title="Eraser (3 Line Weights + Full-Stroke Eraser)">
+              <svg class="w-4 h-4" fill="none" stroke="currentColor" stroke-width="2" viewBox="0 0 24 24"><path d="M20 20H7L3 16c-.8-.8-.8-2 0-2.8L13.4 2.8c.8-.8 2-.8 2.8 0L21 7.6c.8.8.8 2 0 2.8L11.4 20"/></svg>
+              <span class="text-[9px] opacity-75">▾</span>
+            </button>
+
+            <div class="w-px h-6 bg-stone-700 mx-0.5"></div>
+
+            <!-- Shapes, Dual Clouds, Freehand/Snap Arrow, Note, Stickers -->
+            <button data-tool="shapes" onclick="toggleShapePopover()" class="tool-btn p-2 rounded-xl text-stone-300 hover:bg-white/10" title="Workflow Shapes & Filled/Translucent">
+              <svg class="w-4 h-4" fill="none" stroke="currentColor" stroke-width="2" viewBox="0 0 24 24"><rect x="3" y="3" width="8" height="8" rx="1.5"/><circle cx="17.5" cy="7.5" r="4"/><path d="M12 14l5 7H7l5-7z"/></svg>
+            </button>
+            <button data-tool="cloud" onclick="toggleCloudPopover()" class="tool-btn p-2 rounded-xl text-stone-300 hover:bg-white/10 flex items-center gap-0.5" title="Cloud Callouts (Free-Click Polygon or Drag Box)">
+              <svg class="w-4 h-4" fill="none" stroke="currentColor" stroke-width="2" viewBox="0 0 24 24"><path d="M17.5 19H9a7 7 0 1 1 6.71-9h1.79a4.5 4.5 0 1 1 0 9Z"/></svg>
+              <span class="text-[9px] opacity-75">▾</span>
+            </button>
+            <button data-tool="arrow" onclick="setTool('arrow')" class="tool-btn p-2 rounded-xl text-stone-300 hover:bg-white/10" title="Freehand & Connector Arrow (A)">
+              <svg class="w-4 h-4" fill="none" stroke="currentColor" stroke-width="2" viewBox="0 0 24 24"><path d="M5 19L19 5"/><path d="M10 5h9v9"/></svg>
+            </button>
+            <button data-tool="text" onclick="addTextNoteAtCenter()" class="tool-btn p-2 rounded-xl text-stone-300 hover:bg-white/10" title="Add Handwritten Note">
+              <svg class="w-4 h-4" fill="none" stroke="currentColor" stroke-width="2" viewBox="0 0 24 24"><path d="M4 7V4h16v3M9 20h6M12 4v16"/></svg>
+            </button>
+            <button data-tool="stickers" onclick="toggleStickerPopover()" class="tool-btn p-2 rounded-xl text-stone-300 hover:bg-white/10" title="Stickers & Stamps">
+              <span class="text-sm leading-none">⭐</span>
+            </button>
+
+            <div class="w-px h-6 bg-stone-700 mx-0.5"></div>
+
+            <!-- Toolbar Undo Button -->
+            <button onclick="undoLastAction()" class="p-2 rounded-xl text-amber-300 hover:bg-amber-500/15 border border-transparent hover:border-amber-500/40 transition flex items-center gap-1" title="Undo Last Step (Ctrl+Z / ⌘Z)">
+              <svg class="w-4 h-4" fill="none" stroke="currentColor" stroke-width="2.2" viewBox="0 0 24 24">
+                <path stroke-linecap="round" stroke-linejoin="round" d="M9 15L3 9m0 0l6-6M3 9h12a6 6 0 010 12h-3"></path>
+              </svg>
+              <span class="text-[11px] font-semibold hidden sm:inline">Undo</span>
+            </button>
+
+            <div class="w-px h-6 bg-stone-700 mx-0.5"></div>
+
+            <!-- Dynamic Chalk / Ink / Fluorescent Highlighter Swatches -->
+            <div id="colorPaletteContainer" class="flex items-center gap-1.5 px-1"></div>
+          </div>
+
+        </div>
+      </div>
+    </main>
+
+    <!-- EMPTY STATE (no project open) -->
+    <div id="emptyState" class="hidden absolute inset-0 z-40 flex items-center justify-center" style="background:var(--cf-bg-well)">
+      <div class="text-center max-w-sm px-6">
+        <div class="chalk-text text-3xl text-amber-200 mb-2">No project open</div>
+        <p class="cf-hint mb-5">Start a new project or pick one from your projects list. Closed tabs can be reopened from there too.</p>
+        <div class="flex justify-center gap-2">
+          <button class="cf-btn cf-btn--primary" onclick="Workspace.showNewProject()">+ New project</button>
+          <button class="cf-btn" onclick="Workspace.toggleDrawer('projects')">Open projects</button>
+        </div>
+      </div>
+    </div>
+
+    <!-- RIGHT DRAWER: TAKEAWAYS & DELIVERABLES -->
+    <aside id="rightTakeawaysDrawer" class="hidden w-64 cf-panel border-l flex flex-col shrink-0 z-30">
+      <div class="p-3 border-b border-stone-800">
+        <h2 class="cf-eyebrow" style="color:var(--cf-accent-text)">Takeaways</h2>
+        <p class="cf-hint mt-0.5">Drag onto the board, then drop next to a person to assign</p>
+      </div>
+      <div id="takeawaysList" class="flex-1 overflow-y-auto thin-scroll p-2.5 space-y-2.5"></div>
+      <div class="p-2.5 border-t border-stone-800" style="background:var(--cf-bg-panel-sunken)">
+        <div class="flex items-center gap-1.5">
+          <input id="newTakeawayInput" type="text" placeholder="Tag: action item…" class="cf-input" onkeydown="if(event.key==='Enter')addCustomTakeaway()">
+          <button onclick="addCustomTakeaway()" class="cf-btn" title="Add takeaway">+</button>
+        </div>
+      </div>
+      <div class="p-2.5 border-t border-stone-800 max-h-48 overflow-y-auto thin-scroll" style="background:var(--cf-bg-panel-sunken)">
+        <div class="cf-eyebrow mb-1.5 flex items-center justify-between">
+          <span>Assigned</span>
+          <span id="assignedCountBadge" class="text-emerald-400 font-mono normal-case">0 Assigned</span>
+        </div>
+        <div id="assignedLogList" class="space-y-1.5 text-[11px] text-stone-400"></div>
+      </div>
+    </aside>
+
+    <!-- PROJECTS & HISTORY DRAWER -->
+    <aside id="projectsDrawer" class="hidden absolute right-0 top-0 bottom-0 z-50 flex flex-col border-l border-stone-700 shadow-2xl" style="width:var(--cf-projects-w);background:var(--cf-bg-panel)">
+      <div class="p-3 border-b border-stone-800 flex items-center justify-between gap-2">
+        <div class="flex gap-1">
+          <button class="drawer-tab" data-drawer-tab="projects" onclick="Workspace.toggleDrawer('projects')">Projects</button>
+          <button class="drawer-tab" data-drawer-tab="history" onclick="Workspace.toggleDrawer('history')">History</button>
+        </div>
+        <button class="cf-btn cf-btn--ghost cf-btn--icon" onclick="Workspace.closeDrawer()" title="Close">✕</button>
+      </div>
+      <div id="drawerBody" class="flex-1 overflow-y-auto thin-scroll p-3"></div>
+      <div class="px-3 py-2 border-t border-stone-800 text-[10px] text-stone-500 flex items-center justify-between">
+        <span id="storageMode">…</span>
+        <a href="../design-system/" target="_blank" class="hover:text-stone-300">Design system ↗</a>
+      </div>
+    </aside>
+  </div>
+
+  <!-- NEW PROJECT DIALOG -->
+  <div id="newProjectModal" class="hidden cf-modal-backdrop" onclick="if(event.target===this)Workspace.hideNewProject()">
+    <div class="cf-modal">
+      <div class="flex items-start justify-between gap-3 mb-4">
+        <div>
+          <h3 class="text-sm font-bold text-white">New project</h3>
+          <p class="cf-hint">Opens in a new tab. Everything saves automatically.</p>
+        </div>
+        <button onclick="Workspace.hideNewProject()" class="text-stone-400 hover:text-white text-sm">✕</button>
+      </div>
+      <label class="block text-xs text-stone-300 font-medium mb-1">Name</label>
+      <input id="newProjectName" class="cf-input mb-4" placeholder="Untitled project" onkeydown="if(event.key==='Enter')Workspace.confirmNewProject()">
+      <div class="block text-xs text-stone-300 font-medium mb-1.5">Start from</div>
+      <div id="templatePicker" class="grid grid-cols-2 gap-2"></div>
+      <div class="mt-5 flex items-center justify-end gap-2">
+        <button onclick="Workspace.hideNewProject()" class="cf-btn cf-btn--ghost">Cancel</button>
+        <button onclick="Workspace.confirmNewProject()" class="cf-btn cf-btn--primary">Create project</button>
+      </div>
+    </div>
+  </div>
+
+  <!-- ASSIGN DELIVERABLE DIALOG -->
+  <div id="assignmentModal" class="hidden fixed inset-0 z-50 bg-black/70 backdrop-blur-sm flex items-center justify-center p-4">
+    <div class="cf-modal max-w-md">
+      <div class="flex items-start justify-between gap-3 mb-3">
+        <div class="flex items-center gap-2.5">
+          <div class="w-9 h-9 rounded-xl bg-amber-500/20 border border-amber-500/40 flex items-center justify-center text-lg">📅</div>
+          <div>
+            <h3 class="text-sm font-bold text-white">Assign deliverable &amp; due date</h3>
+            <p class="text-xs text-stone-400">You placed a deliverable next to an attendee</p>
+          </div>
+        </div>
+        <button onclick="closeAssignmentModal()" class="text-stone-400 hover:text-white text-sm">✕</button>
+      </div>
+
+      <div class="space-y-3 text-xs">
+        <div class="p-2.5 rounded-xl bg-stone-900/90 border border-stone-800">
+          <div class="text-[10px] uppercase tracking-wider text-stone-400">Deliverable</div>
+          <div id="modalTaskTitle" class="font-semibold text-amber-200 mt-0.5 text-sm"></div>
+          <div class="mt-2 flex items-center gap-2">
+            <span class="text-stone-400">Assigned to:</span>
+            <span id="modalAssigneeName" class="px-2 py-0.5 rounded-full bg-emerald-500/20 text-emerald-300 border border-emerald-500/30 font-semibold"></span>
+          </div>
+        </div>
+        <div class="grid grid-cols-2 gap-2.5">
+          <div>
+            <label class="block text-stone-300 font-medium mb-1">Due date *</label>
+            <input id="modalDueDate" type="date" class="cf-input">
+          </div>
+          <div>
+            <label class="block text-stone-300 font-medium mb-1">Priority</label>
+            <select id="modalPriority" class="cf-input">
+              <option value="Low">Low</option>
+              <option value="Medium" selected>Medium</option>
+              <option value="High">High</option>
+              <option value="Critical">Critical blocker</option>
+            </select>
+          </div>
+        </div>
+        <div>
+          <label class="block text-stone-300 font-medium mb-1">Notes / acceptance criteria</label>
+          <textarea id="modalFollowUpNotes" rows="2" placeholder="Dependencies, review links, sign-off criteria…" class="cf-input"></textarea>
+        </div>
+        <label class="flex items-center gap-2 pt-1 cursor-pointer">
+          <input id="modalSendCalendar" type="checkbox" checked class="rounded accent-emerald-500 w-4 h-4">
+          <span class="text-stone-200 font-medium">Download a calendar invite (.ics) for the due date</span>
+        </label>
+      </div>
+
+      <div class="mt-5 flex items-center justify-end gap-2">
+        <button onclick="closeAssignmentModal()" class="cf-btn cf-btn--ghost">Cancel</button>
+        <button onclick="confirmDeliverableAssignment()" class="cf-btn cf-btn--primary">Confirm assignment</button>
+      </div>
+    </div>
+  </div>
+
+  <!-- RIGHT-CLICK CONTEXT MENU -->
+  <div id="contextMenu" class="fixed z-50 hidden min-w-[215px] bg-[#1b1e23]/95 backdrop-blur-xl border border-stone-700/90 rounded-xl shadow-2xl py-1.5 text-xs text-stone-100 select-none">
+    <div id="ctxHeader" class="px-3 py-1 text-[10px] font-mono uppercase tracking-wider text-stone-400 border-b border-stone-800 mb-1">Canvas Actions</div>
+    <div id="ctxItemsContainer" class="flex flex-col"></div>
+  </div>
+
+  <!-- TOASTS -->
+  <div id="toastContainer" class="fixed top-24 left-1/2 -translate-x-1/2 z-[70] flex flex-col items-center gap-2 pointer-events-none"></div>
+
+  <script src="js/store.js"></script>
+  <script src="js/templates.js"></script>
+  <script src="js/board.js"></script>
+  <script src="js/workspace.js"></script>
+</body>
+</html>
